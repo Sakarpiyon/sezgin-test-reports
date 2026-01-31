@@ -1,0 +1,13 @@
+{
+  "common.submit": "Senden",
+  "common.cancel": "Abbrechen",
+  "serialQuery.title": "Testberichtsuche",
+  "serial.title": "Seri numarası sorgulama",
+  "serial.input.placeholder": "Seri numarası girin",
+  "serial.submit": "Sorgula",
+  "serial.not_found": "Kayıt bulunamadı",
+  "serial.result.title": "Sonuç",
+  "serial.result.product_name": "Ürün adı",
+  "serial.result.product_code": "Ürün kodu",
+  "serial.result.production_date": "Üretim tarihi"
+}
