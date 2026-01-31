@@ -1,133 +1,51 @@
-# PROJE TALİMAT DOSYASI – SEZGİN TEST REPORTS
+# Sezgin Test Reports
 
-Bu doküman, projede çalışan AI ajanı için bağlam koruyucu, tek referans belgedir.
-Bu dosya okunmadan KESİNLİKLE kod yazılmayacaktır.
+Kurumsal test raporu yönetimi için Next.js tabanlı bir uygulama. Ziyaretçi seri no sorgu akışı ve admin paneli içerir. i18n route-based yaklaşımı kullanır.
 
----
+## Özellikler
 
-## 1. GENEL KURAL
+- Route-based i18n: /tr, /en, /de
+- Ziyaretçi seri no sorgu akışı
+- Admin paneli: kullanıcılar, ürünler, seri/test sonuçları, rapor şablonları, loglar
+- Supabase auth + role/aktif kontrolü
+- Light/Dark tema seçimi (sidebar)
 
-- Kod yazma izni kullanıcıdan “DEVAM” gelmeden YOKTUR
-- Ajan yalnızca istenen adımı yapar, fazlasını yapmaz
-- Her adım bittikten sonra DURUR ve onay bekler
+## Teknoloji
 
----
+- Next.js App Router
+- TypeScript
+- Tailwind CSS
+- Supabase (auth + data)
 
-## 2. TEMEL MİMARİ AKIŞ (DEĞİŞMEZ)
+## Kurulum
 
-UI → Features → Services → Data Access
+1) Bağımlılıkları yükleyin
+- npm install
 
-- UI katmanı data layer’a ASLA erişmez
-- UI yalnızca features ile konuşur
-- Tüm iş mantığı features içindedir
-- Supabase erişimi sadece services katmanındadır
+2) Ortam değişkenlerini ayarlayın
+- .env.local içine aşağıdakileri ekleyin
 
----
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 
-## 3. MODÜLER YAPI (ZORUNLU)
+3) Geliştirme sunucusunu başlatın
+- npm run dev
 
-ui/  
-→ Paylaşılan görsel bileşenler (form, tablo, layout)
+## Admin erişimi
 
-features/  
-→ İş modülleri  
-- serial-query  
-- products  
-- production-items  
-- report-templates  
-- users  
-- logs  
+Admin paneli, Supabase auth oturumu üzerinden çalışır ve sunucuda role/aktif kontrolü yapar. Kontrol edilen tablo:
 
-services/  
-→ Supabase erişimi, auth, storage, audit log
+- public.user_profiles
+  - user_id (uuid)
+  - role (admin)
+  - active (true)
 
-lib/  
-→ Ortak yardımcılar (validation, formatter, constants)
+Geliştirme amaçlı geçici allowlist için .env.local içine aşağıdakini ekleyebilirsiniz:
 
-i18n/  
-→ Dil sözlükleri ve yardımcılar
+ADMIN_EMAILS=admin@firma.com,another@firma.com
 
-app/  
-→ Routing ve page kabukları  
-→ İş mantığı YOK
+## Notlar
 
----
-
-## 4. i18n STRATEJİSİ (KESİN)
-
-- Route-based i18n kullanılır
-- URL yapısı:
-	/tr
-	/en
-	/de
-
-- String-key yaklaşımı kullanılır
-- Çeviri dosyaları JSON veya TS olabilir
-- UI text’leri HARDCODE edilmez
-
----
-
-## 5. GÜVENLİK & RLS (BAŞTAN VARSAYIM)
-
-- Tüm veri erişimi role-aware tasarlanır
-- “Sonra RLS ekleriz” YOK
-- Mimari en baştan RLS uyumlu kurulur
-- En sonda sadece policy sertleştirme yapılır
-
----
-
-## 6. KULLANICI ROLLERİ (ÖZET)
-
-- visitor (anon)
-- admin
-- editor (ileride)
-
-Yetki kontrolü:
-- UI → sadece görünüm
-- Features → yetki kararı
-- Services → RLS uyumlu sorgu
-
----
-
-## 7. GELİŞTİRME AŞAMALARI (SIRASI DEĞİŞMEZ)
-
-A) Temel iskelet  
-- Modül yapısı  
-- i18n çekirdeği  
-- Ortak UI altyapısı
-
-B) Ziyaretçi akışı  
-- Seri no sorgu  
-- Rapor görüntüleme  
-- Rapor indirme  
-- Talep mail/log kaydı
-
-C) Yetkili paneli  
-- Ürün / seri / test yönetimi  
-- Rapor şablonları
-
-D) Kullanıcı & rol yönetimi  
-- Audit loglar
-
-E) Güvenlik sertleştirme  
-- RLS denetimi  
-- Production ayarları
-
----
-
-## 8. GIT KURALI
-
-- Her anlamlı adım ayrı commit
-- Çalışan sürüm bozulmaz
-- Geri dönüş her zaman mümkün olmalı
-
----
-
-## 9. ÖNEMLİ SON KURAL
-
-AI ajanı:
-- Varsayım yapmaz
-- Kendi karar almaz
-- “Bence şöyle yapalım” demez
-
-Sadece isteneni yapar ve DURUR.
+- Supabase anahtarı değiştiğinde dev server yeniden başlatılmalıdır.
+- Tema tercihi tarayıcı localStorage içinde saklanır.
+- Tailwind v4 varsayılanı `media` olduğu için `dark:` sınıflarının butonla çalışması adına `app/globals.css` içine class-based dark variant eklendi. Bu sayede `html.dark` sınıfı ile tema değişir.

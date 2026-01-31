@@ -59,7 +59,7 @@ export function Sidebar({ activeSection, onSelect }: SidebarProps) {
   return (
     <aside className="w-full rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 lg:w-72">
       <div className="mb-6">
-        <div className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">
+              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-red-600 dark:text-zinc-400">
           Admin Paneli
         </div>
         <div className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
@@ -76,7 +76,7 @@ export function Sidebar({ activeSection, onSelect }: SidebarProps) {
               onClick={() => onSelect(item.id)}
               className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                 isActive
-                  ? "bg-zinc-900 text-white shadow-sm"
+                  ? "border border-zinc-200 bg-zinc-100 text-zinc-900 shadow-sm dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                   : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
               }`}
             >
@@ -86,7 +86,7 @@ export function Sidebar({ activeSection, onSelect }: SidebarProps) {
         })}
       </nav>
       <div className="mt-6 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">
+              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
           Tema
         </div>
         <div className="mt-3 flex rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
@@ -95,7 +95,7 @@ export function Sidebar({ activeSection, onSelect }: SidebarProps) {
             onClick={() => setThemeMode("light")}
             className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
               theme === "light"
-                ? "bg-zinc-900 text-white"
+                ? "bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
                 : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
             }`}
           >
@@ -106,7 +106,7 @@ export function Sidebar({ activeSection, onSelect }: SidebarProps) {
             onClick={() => setThemeMode("dark")}
             className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
               theme === "dark"
-                ? "bg-zinc-900 text-white"
+                ? "bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
                 : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
             }`}
           >

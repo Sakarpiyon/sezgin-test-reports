@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @source "../**/*.{ts,tsx,js,jsx,mdx}";
 
+@custom-variant dark (&:where(.dark, .dark *));
 :root {
   --background: #ffffff;
   --foreground: #171717;
