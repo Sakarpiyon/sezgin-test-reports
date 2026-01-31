@@ -1,24 +1,21 @@
-import { createContext, useContext } from "react";
-import type { Locale } from "../../i18n";
+"use client";
 
-export type Dictionary = Record<string, string>;
+import { createContext, createElement, type ReactNode } from "react";
+import type { Dictionary, I18nContextValue } from "./server";
+
 export type TFunction = (key: string) => string;
 
 export function createT(dictionary: Dictionary): TFunction {
   return (key: string) => dictionary[key] ?? `[missing: ${key}]`;
 }
 
-export type I18nContextValue = {
-  t: TFunction;
-  locale: Locale;
-};
-
 export const I18nContext = createContext<I18nContextValue | null>(null);
 
-export function useI18n(): I18nContextValue {
-  const context = useContext(I18nContext);
-  if (!context) {
-    throw new Error("I18nContext is not available");
-  }
-  return context;
+type I18nProviderProps = {
+  value: I18nContextValue;
+  children: ReactNode;
+};
+
+export function I18nProvider({ value, children }: I18nProviderProps) {
+  return createElement(I18nContext.Provider, { value }, children);
 }

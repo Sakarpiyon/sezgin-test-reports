@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useI18n } from "@/lib/i18n/t";
+import { useI18n } from "@/lib/i18n/client";
 import { getSerialReport, type SerialReport } from "@/services/serialQueryService";
 import { SerialQueryForm } from "./SerialQueryForm";
 import { SerialResult } from "./SerialResult";

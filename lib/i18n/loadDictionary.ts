@@ -1,5 +1,5 @@
 import type { Locale } from "../../i18n";
-import type { Dictionary } from "./t";
+import type { Dictionary } from "./server";
 
 const cache: Partial<Record<Locale, Dictionary>> = {};
 
