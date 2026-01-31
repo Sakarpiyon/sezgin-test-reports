@@ -24,19 +24,19 @@ export function SerialResult({
   }
 
   if (result === null) {
-    return <p style={{ marginTop: 16 }}>{notFoundLabel}</p>;
+      return <p className="mt-4 text-sm text-zinc-600">{notFoundLabel}</p>;
   }
 
   return (
-    <div style={{ marginTop: 16 }}>
-      <h2>{titleLabel}</h2>
-      <dl style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 8 }}>
-        <dt>{productNameLabel}</dt>
-        <dd>{result.productName}</dd>
-        <dt>{productCodeLabel}</dt>
-        <dd>{result.productCode}</dd>
-        <dt>{productionDateLabel}</dt>
-        <dd>{result.productionDate}</dd>
+      <div className="mt-4 rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-800">
+          <h2 className="text-base font-semibold text-zinc-900">{titleLabel}</h2>
+          <dl className="mt-3 grid grid-cols-[160px_1fr] gap-x-4 gap-y-2">
+              <dt className="font-medium text-zinc-600">{productNameLabel}</dt>
+              <dd className="text-zinc-900">{result.productName}</dd>
+              <dt className="font-medium text-zinc-600">{productCodeLabel}</dt>
+              <dd className="text-zinc-900">{result.productCode}</dd>
+              <dt className="font-medium text-zinc-600">{productionDateLabel}</dt>
+              <dd className="text-zinc-900">{result.productionDate || "-"}</dd>
       </dl>
     </div>
   );

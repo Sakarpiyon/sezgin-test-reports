@@ -9,5 +9,6 @@
   "serial.result.title": "Sonuç",
   "serial.result.product_name": "Ürün adı",
   "serial.result.product_code": "Ürün kodu",
-  "serial.result.production_date": "Üretim tarihi"
+"serial.result.production_date": "Üretim tarihi",
+"serial.error.generic": "Bir hata oluştu. Lütfen tekrar deneyin."
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type SerialQueryFormProps = {
   onSubmit: (serial: string) => void;
   placeholder: string;
   submitLabel: string;
   isLoading: boolean;
+    resetSignal: number;
 };
 
 export function SerialQueryForm({
@@ -14,14 +15,20 @@ export function SerialQueryForm({
   placeholder,
   submitLabel,
   isLoading,
+    resetSignal,
 }: SerialQueryFormProps) {
   const [serial, setSerial] = useState("");
+
+    useEffect(() => {
+        setSerial("");
+    }, [resetSignal]);
 
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(serial);
+              setSerial("");
       }}
       style={{ display: "flex", gap: 8, alignItems: "center" }}
     >
