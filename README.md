@@ -56,3 +56,11 @@ ADMIN_EMAILS=admin@firma.com,another@firma.com
 - Supabase anahtarı değiştiğinde dev server yeniden başlatılmalıdır.
 - Tema tercihi tarayıcı localStorage içinde saklanır.
 - Tailwind v4 varsayılanı `media` olduğu için `dark:` sınıflarının butonla çalışması adına `app/globals.css` içine class-based dark variant eklendi. Bu sayede `html.dark` sınıfı ile tema değişir.
+
+## UI Standartları (tüm yeni sayfalarda korunmalı)
+
+- Arama ve sıralama (A-Z / Z-A veya sütun bazlı sort) varsayılan olarak sunulmalı.
+- Uyarı / bilgi / onay mesajları tarayıcı alert/confirm yerine uygulama içi modal ile gösterilmeli.
+- Aksiyon butonları ikon kullanmalı ve tooltip (title) ile açıklama vermeli.
+- Kullanıcı şifre alanlarında güçlü şifre önerisi gösterilmeli; şifre görünürlüğü için göz ikonu bulunmalı.
+- Şifre e-posta ile gönderme aksiyonu için ikon (mockup) bulunmalı.

@@ -47,6 +47,20 @@ const isValidUserId = (value?: string | null) =>
     value
   );
 
+const generateStrongPassword = () => {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const numbers = "23456789";
+  const symbols = "!@#$%&*?_";
+  const all = upper + lower + numbers + symbols;
+  const pick = (source: string) => source[Math.floor(Math.random() * source.length)];
+  const chars = [pick(upper), pick(lower), pick(numbers), pick(symbols)];
+  while (chars.length < 12) {
+    chars.push(pick(all));
+  }
+  return chars.sort(() => Math.random() - 0.5).join("");
+};
+
 export function Users() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
@@ -61,6 +75,8 @@ export function Users() {
   const [isLoading, setIsLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordSuggestion, setPasswordSuggestion] = useState("");
 
   const isEditing = useMemo(() => editingId !== null, [editingId]);
 
@@ -86,6 +102,13 @@ export function Users() {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      setPasswordSuggestion(generateStrongPassword());
+      setShowPassword(false);
+    }
+  }, [isOpen]);
 
   const openForCreate = () => {
     setEditingId(null);
@@ -525,6 +548,9 @@ export function Users() {
                     setForm((prev) => ({ ...prev, phone: event.target.value }))
                   }
                   placeholder="+90 5xx xxx xx xx"
+                  name="phone"
+                  inputMode="tel"
+                  autoComplete="tel"
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                 />
               </div>
@@ -605,15 +631,85 @@ export function Users() {
                 <label className="text-sm font-medium">
                   {isEditing ? "Yeni Şifre (opsiyonel)" : "Geçici Şifre"}
                 </label>
-                <input
-                  value={form.password}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, password: event.target.value }))
-                  }
-                  type="password"
-                  placeholder={isEditing ? "********" : "Geçici şifre"}
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
-                />
+                <div className="relative">
+                  <input
+                    value={form.password}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, password: event.target.value }))
+                    }
+                    type={showPassword ? "text" : "password"}
+                    placeholder={
+                      isEditing
+                        ? "********"
+                        : passwordSuggestion || "Geçici şifre"
+                    }
+                    name="new-password"
+                    autoComplete="new-password"
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 pr-20 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                  />
+                  <div className="absolute inset-y-0 right-2 flex items-center gap-2">
+                    {form.password.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        title={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                        aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          className="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      title="Şifreyi e-posta ile gönder (yakında)"
+                      aria-label="Şifreyi e-posta ile gönder (yakında)"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        className="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M22 2 11 13" />
+                        <path d="M22 2 15 22 11 13 2 9 22 2" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  <span>Güçlü şifre önerisi:</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        password: passwordSuggestion,
+                      }))
+                    }
+                    title="Öneriyi şifre alanına yerleştir"
+                    aria-label="Öneriyi şifre alanına yerleştir"
+                    className="rounded-md border border-zinc-200 px-2 py-0.5 font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    {passwordSuggestion}
+                  </button>
+                </div>
               </div>
             </div>
 
