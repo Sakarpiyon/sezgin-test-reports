@@ -9,6 +9,8 @@ Kurumsal test raporu yönetimi için Next.js tabanlı bir uygulama. Ziyaretçi s
 - Admin paneli: kullanıcılar, ürünler, seri/test sonuçları, rapor şablonları, loglar
 - Supabase auth + role/aktif kontrolü
 - Light/Dark tema seçimi (sidebar)
+- Admin paneli: daraltılabilir sidebar, ikon aksiyonları + tooltip, özel silme onay modali
+- Marka yönetimi: arama (ad/kod) ve A-Z / Z-A sıralama
 
 ## Teknoloji
 
@@ -37,8 +39,13 @@ Admin paneli, Supabase auth oturumu üzerinden çalışır ve sunucuda role/akti
 
 - public.user_profiles
   - user_id (uuid)
-  - role (admin)
+  - role (admin | test_officer)
   - active (true)
+
+Not: role alanı için veritabanında check constraint varsa test_officer değerini de ekleyin.
+Örnek SQL (Supabase SQL Editor):
+ALTER TABLE public.user_profiles DROP CONSTRAINT IF EXISTS user_profiles_role_check;
+ALTER TABLE public.user_profiles ADD CONSTRAINT user_profiles_role_check CHECK (role in ('admin','test_officer'));
 
 Geliştirme amaçlı geçici allowlist için .env.local içine aşağıdakini ekleyebilirsiniz:
 

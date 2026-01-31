@@ -32,7 +32,12 @@ export default async function AdminProtectedLayout({
     ? adminEmails.includes(session.user.email.toLowerCase())
     : false;
 
-  if (error || !profile || profile.role !== "admin" || !profile.active) {
+  if (
+    error ||
+    !profile ||
+    (profile.role !== "admin" && profile.role !== "test_officer") ||
+    !profile.active
+  ) {
     if (!emailAllowed) {
       redirect("/admin/login?reason=unauthorized");
     }

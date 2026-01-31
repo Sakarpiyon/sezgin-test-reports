@@ -17,14 +17,10 @@ export async function createSupabaseServerClient() {
         return cookieStore.get(name)?.value;
       },
       set(name, value, options) {
-        if (typeof (cookieStore as { set?: Function }).set === "function") {
-          (cookieStore as { set: Function }).set({ name, value, ...options });
-        }
+        return;
       },
       remove(name, options) {
-        if (typeof (cookieStore as { set?: Function }).set === "function") {
-          (cookieStore as { set: Function }).set({ name, value: "", ...options });
-        }
+        return;
       },
     },
   });

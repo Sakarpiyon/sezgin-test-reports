@@ -1,63 +1,91 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  createUser,
+  deleteUser,
+  getUsers,
+  updateUser,
+  type AdminUser,
+  type UserRole,
+} from "@/services/users/usersService";
+import { getBrands, type Brand } from "@/services/brands/brandsService";
 
-type UserRole = "Admin" | "Editör";
 type UserStatus = "Aktif" | "Pasif";
-
-type User = {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  status: UserStatus;
-};
-
-const initialUsers: User[] = [
-  {
-    id: "u-1",
-    name: "Ayşe Demir",
-    email: "ayse@firma.com",
-    role: "Admin",
-    status: "Aktif",
-  },
-  {
-    id: "u-2",
-    name: "Mehmet Kaya",
-    email: "mehmet@firma.com",
-    role: "Editör",
-    status: "Pasif",
-  },
-  {
-    id: "u-3",
-    name: "Elif Yılmaz",
-    email: "elif@firma.com",
-    role: "Editör",
-    status: "Aktif",
-  },
-];
 
 type UserFormState = {
   name: string;
   email: string;
   role: UserRole;
   status: UserStatus;
+  companyName: string;
+  phone: string;
+  brandIds: string[];
+  password: string;
 };
 
 const defaultFormState: UserFormState = {
   name: "",
   email: "",
-  role: "Editör",
+  role: "test_officer",
   status: "Aktif",
+  companyName: "",
+  phone: "",
+  brandIds: [],
+  password: "",
 };
 
+type SortKey = "name" | "email" | "role" | "companyName" | "phone";
+type SortDirection = "asc" | "desc";
+
+const roleLabel = (role: UserRole) =>
+  role === "admin" ? "Admin" : "Test Yetkilisi";
+
+const isValidUserId = (value?: string | null) =>
+  typeof value === "string" &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value
+  );
+
 export function Users() {
-  const [users, setUsers] = useState<User[]>(initialUsers);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<UserFormState>(defaultFormState);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | UserStatus>("all");
+  const [roleFilter, setRoleFilter] = useState<"all" | UserRole>("all");
+  const [sortKey, setSortKey] = useState<SortKey>("name");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [isLoading, setIsLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const isEditing = useMemo(() => editingId !== null, [editingId]);
+
+  useEffect(() => {
+    let isMounted = true;
+    void (async () => {
+      try {
+        const [userList, brandList] = await Promise.all([
+          getUsers(),
+          getBrands(),
+        ]);
+        if (!isMounted) return;
+        setUsers(userList);
+        setBrands(brandList);
+      } catch (err) {
+        if (!isMounted) return;
+        setError(err instanceof Error ? err.message : "Yükleme başarısız");
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const openForCreate = () => {
     setEditingId(null);
@@ -65,13 +93,21 @@ export function Users() {
     setIsOpen(true);
   };
 
-  const openForEdit = (user: User) => {
+  const openForEdit = (user: AdminUser) => {
+    if (!isValidUserId(user.id)) {
+      setError("Geçersiz kullanıcı kimliği.");
+      return;
+    }
     setEditingId(user.id);
     setForm({
       name: user.name,
       email: user.email,
       role: user.role,
-      status: user.status,
+      status: user.active ? "Aktif" : "Pasif",
+      companyName: user.companyName,
+      phone: user.phone,
+      brandIds: user.brandIds,
+      password: "",
     });
     setIsOpen(true);
   };
@@ -82,49 +118,113 @@ export function Users() {
     setForm(defaultFormState);
   };
 
-  const handleSave = () => {
-    if (isEditing && editingId) {
-      setUsers((prev) =>
-        prev.map((user) =>
-          user.id === editingId
-            ? { ...user, ...form }
-            : user
-        )
-      );
-      closeModal();
-      return;
-    }
+  const reloadUsers = async () => {
+    const list = await getUsers();
+    setUsers(list);
+  };
 
-    const newUser: User = {
-      id: `u-${Date.now()}`,
+  const handleSave = async () => {
+    setError(null);
+    const payload = {
       name: form.name,
       email: form.email,
       role: form.role,
-      status: form.status,
+      active: form.status === "Aktif",
+      companyName: form.companyName,
+      phone: form.phone,
+      brandIds: form.brandIds,
+      password: form.password || undefined,
     };
-    setUsers((prev) => [newUser, ...prev]);
-    closeModal();
+
+    try {
+      if (isEditing && isValidUserId(editingId)) {
+        await updateUser(editingId, payload);
+      } else if (isEditing) {
+        setError("Geçersiz kullanıcı kimliği.");
+        return;
+      } else {
+        await createUser(payload);
+      }
+      await reloadUsers();
+      closeModal();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kaydetme başarısız");
+    }
   };
 
-  const handleDelete = (user: User) => {
-    const confirmed = window.confirm(
-      `${user.name} kullanıcısını silmek istiyor musunuz?`
-    );
-    if (!confirmed) {
+  const handleDelete = async (user: AdminUser) => {
+    if (!isValidUserId(user.id)) {
+      setError("Geçersiz kullanıcı kimliği.");
       return;
     }
-    setUsers((prev) => prev.filter((item) => item.id !== user.id));
+      setDeleteTarget(user);
+    };
+
+    const confirmDelete = async () => {
+      if (!deleteTarget) return;
+      try {
+        await deleteUser(deleteTarget.id);
+        await reloadUsers();
+        setDeleteTarget(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Silme başarısız");
+      }
+    };
+
+  const toggleStatus = async (user: AdminUser) => {
+    if (!isValidUserId(user.id)) {
+      setError("Geçersiz kullanıcı kimliği.");
+      return;
+    }
+    try {
+      await updateUser(user.id, { active: !user.active });
+      await reloadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Güncelleme başarısız");
+    }
   };
 
-  const toggleStatus = (user: User) => {
-    setUsers((prev) =>
-      prev.map((item) =>
-        item.id === user.id
-          ? { ...item, status: item.status === "Aktif" ? "Pasif" : "Aktif" }
-          : item
-      )
-    );
+  const handleSort = (key: SortKey) => {
+    if (key === sortKey) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortKey(key);
+    setSortDirection("asc");
   };
+
+  const visibleUsers = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+    const filtered = users.filter((user) => {
+      const matchesSearch =
+        !normalizedSearch ||
+        user.name.toLowerCase().includes(normalizedSearch) ||
+        user.email.toLowerCase().includes(normalizedSearch) ||
+        user.companyName.toLowerCase().includes(normalizedSearch) ||
+        user.phone.toLowerCase().includes(normalizedSearch);
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "Aktif" ? user.active : !user.active);
+      const matchesRole = roleFilter === "all" || user.role === roleFilter;
+      return matchesSearch && matchesStatus && matchesRole;
+    });
+
+    return [...filtered].sort((first, second) => {
+      const firstValue = String(first[sortKey] ?? "").toLowerCase();
+      const secondValue = String(second[sortKey] ?? "").toLowerCase();
+      if (firstValue === secondValue) return 0;
+      const order = firstValue > secondValue ? 1 : -1;
+      return sortDirection === "asc" ? order : -order;
+    });
+  }, [users, search, statusFilter, roleFilter, sortKey, sortDirection]);
+
+  const brandLabelMap = useMemo(
+    () => new Map(brands.map((brand) => [brand.id, brand.name])),
+    [brands]
+  );
+
+  const sortIndicator = (key: SortKey) =>
+    sortKey === key ? (sortDirection === "asc" ? "↑" : "↓") : "";
 
   return (
     <section className="space-y-6">
@@ -138,71 +238,221 @@ export function Users() {
         <button
           type="button"
           onClick={openForCreate}
-                  className="inline-flex items-center justify-center rounded-lg bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+          className="inline-flex items-center justify-center rounded-lg bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
         >
           Yeni Kullanıcı
         </button>
       </header>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-900/30 dark:text-red-200">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 lg:grid-cols-[2fr_1fr_1fr]">
+        <div className="space-y-1">
+          <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Arama
+          </label>
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Ad Soyad, e-posta, firma, telefon"
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Durum
+          </label>
+          <select
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(event.target.value as "all" | UserStatus)
+            }
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+          >
+            <option value="all">Tümü</option>
+            <option value="Aktif">Aktif</option>
+            <option value="Pasif">Pasif</option>
+          </select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Rol
+          </label>
+          <select
+            value={roleFilter}
+            onChange={(event) =>
+              setRoleFilter(event.target.value as "all" | UserRole)
+            }
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+          >
+            <option value="all">Tümü</option>
+            <option value="admin">Admin</option>
+            <option value="test_officer">Test Yetkilisi</option>
+          </select>
+        </div>
+      </div>
 
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
             <thead className="bg-zinc-50 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
               <tr>
-                <th className="px-4 py-3">Ad Soyad</th>
-                <th className="px-4 py-3">E-posta</th>
-                <th className="px-4 py-3">Rol</th>
+                <th className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("name")}
+                    className="inline-flex items-center gap-2"
+                  >
+                    Ad Soyad {sortIndicator("name")}
+                  </button>
+                </th>
+                <th className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("email")}
+                    className="inline-flex items-center gap-2"
+                  >
+                    E-posta {sortIndicator("email")}
+                  </button>
+                </th>
+                <th className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("role")}
+                    className="inline-flex items-center gap-2"
+                  >
+                    Rol {sortIndicator("role")}
+                  </button>
+                </th>
+                <th className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("companyName")}
+                    className="inline-flex items-center gap-2"
+                  >
+                    Firma {sortIndicator("companyName")}
+                  </button>
+                </th>
+                <th className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("phone")}
+                    className="inline-flex items-center gap-2"
+                  >
+                    Telefon {sortIndicator("phone")}
+                  </button>
+                </th>
+                <th className="px-4 py-3">Markalar</th>
                 <th className="px-4 py-3">Durum</th>
                 <th className="px-4 py-3">İşlemler</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {users.map((user) => (
-                <tr key={user.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-950">
-                  <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
-                    {user.name}
-                  </td>
-                  <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
-                    {user.email}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                      {user.role}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleStatus(user)}
-                      className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
-                        user.status === "Aktif"
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200"
-                          : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
-                      }`}
-                    >
-                      {user.status}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openForEdit(user)}
-                        className="rounded-md border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                      >
-                        Düzenle
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(user)}
-                        className="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-900/30"
-                      >
-                        Sil
-                      </button>
-                    </div>
+              {isLoading ? (
+                <tr>
+                  <td className="px-4 py-6 text-sm text-zinc-500" colSpan={8}>
+                    Yükleniyor...
                   </td>
                 </tr>
-              ))}
+              ) : (
+                visibleUsers.map((user) => (
+                  <tr
+                    key={user.id}
+                    className="hover:bg-zinc-50 dark:hover:bg-zinc-950"
+                  >
+                    <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                      {user.name || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
+                      {user.email}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                        {roleLabel(user.role)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
+                      {user.companyName || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
+                      {user.phone || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
+                      {user.brandIds.length
+                        ? user.brandIds
+                            .map((id) => brandLabelMap.get(id) ?? id)
+                            .join(", ")
+                        : "Tüm Markalar"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleStatus(user)}
+                        className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
+                          user.active
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200"
+                            : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
+                        }`}
+                      >
+                        {user.active ? "Aktif" : "Pasif"}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openForEdit(user)}
+                            title="Düzenle"
+                            aria-label="Düzenle"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                          >
+                            <svg
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M12 20h9" />
+                              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(user)}
+                            title="Sil"
+                            aria-label="Sil"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-900/30"
+                          >
+                            <svg
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M3 6h18" />
+                              <path d="M8 6V4h8v2" />
+                              <path d="M19 6l-1 14H6L5 6" />
+                              <path d="M10 11v6" />
+                              <path d="M14 11v6" />
+                            </svg>
+                          </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -210,14 +460,14 @@ export function Users() {
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="text-lg font-semibold">
                   {isEditing ? "Kullanıcı Düzenle" : "Yeni Kullanıcı"}
                 </h2>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  Temel kullanıcı bilgilerini girin.
+                  Kullanıcı ve yetki bilgilerini girin.
                 </p>
               </div>
               <button
@@ -229,7 +479,7 @@ export function Users() {
               </button>
             </div>
 
-            <div className="mt-6 grid gap-4">
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
               <div className="space-y-1">
                 <label className="text-sm font-medium">Ad Soyad</label>
                 <input
@@ -253,39 +503,117 @@ export function Users() {
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                 />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Rol</label>
-                  <select
-                    value={form.role}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        role: event.target.value as UserRole,
-                      }))
-                    }
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
-                  >
-                    <option value="Admin">Admin</option>
-                    <option value="Editör">Editör</option>
-                  </select>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Firma Adı</label>
+                <input
+                  value={form.companyName}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      companyName: event.target.value,
+                    }))
+                  }
+                  placeholder="Firma Adı"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Telefon</label>
+                <input
+                  value={form.phone}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, phone: event.target.value }))
+                  }
+                  placeholder="+90 5xx xxx xx xx"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Rol</label>
+                <select
+                  value={form.role}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      role: event.target.value as UserRole,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                >
+                  <option value="admin">Admin</option>
+                  <option value="test_officer">Test Yetkilisi</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Durum</label>
+                <select
+                  value={form.status}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      status: event.target.value as UserStatus,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                >
+                  <option value="Aktif">Aktif</option>
+                  <option value="Pasif">Pasif</option>
+                </select>
+              </div>
+              <div className="space-y-1 md:col-span-2">
+                <label className="text-sm font-medium">Marka Yetkileri</label>
+                <div className="flex flex-wrap gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+                  <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-200">
+                    <input
+                      type="checkbox"
+                      checked={form.brandIds.length === 0}
+                      onChange={(event) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          brandIds: event.target.checked ? [] : prev.brandIds,
+                        }))
+                      }
+                    />
+                    Tüm Markalar
+                  </label>
+                  {brands.map((brand) => (
+                    <label
+                      key={brand.id}
+                      className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-200"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.brandIds.includes(brand.id)}
+                        onChange={(event) =>
+                          setForm((prev) => {
+                            const set = new Set(prev.brandIds);
+                            if (event.target.checked) {
+                              set.add(brand.id);
+                            } else {
+                              set.delete(brand.id);
+                            }
+                            return { ...prev, brandIds: Array.from(set) };
+                          })
+                        }
+                      />
+                      {brand.name}
+                    </label>
+                  ))}
                 </div>
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Durum</label>
-                  <select
-                    value={form.status}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        status: event.target.value as UserStatus,
-                      }))
-                    }
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
-                  >
-                    <option value="Aktif">Aktif</option>
-                    <option value="Pasif">Pasif</option>
-                  </select>
-                </div>
+              </div>
+              <div className="space-y-1 md:col-span-2">
+                <label className="text-sm font-medium">
+                  {isEditing ? "Yeni Şifre (opsiyonel)" : "Geçici Şifre"}
+                </label>
+                <input
+                  value={form.password}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, password: event.target.value }))
+                  }
+                  type="password"
+                  placeholder={isEditing ? "********" : "Geçici şifre"}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                />
               </div>
             </div>
 
@@ -300,9 +628,49 @@ export function Users() {
               <button
                 type="button"
                 onClick={handleSave}
-                className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
               >
                 {isEditing ? "Kaydet" : "Ekle"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-semibold">Kullanıcı Sil</h2>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                  {deleteTarget.name || deleteTarget.email} kullanıcısını silmek
+                  istiyor musunuz?
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-lg border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
+              >
+                Sil
               </button>
             </div>
           </div>
