@@ -1,36 +1,133 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PROJE TALİMAT DOSYASI – SEZGİN TEST REPORTS
 
-## Getting Started
+Bu doküman, projede çalışan AI ajanı için bağlam koruyucu, tek referans belgedir.
+Bu dosya okunmadan KESİNLİKLE kod yazılmayacaktır.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## 1. GENEL KURAL
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Kod yazma izni kullanıcıdan “DEVAM” gelmeden YOKTUR
+- Ajan yalnızca istenen adımı yapar, fazlasını yapmaz
+- Her adım bittikten sonra DURUR ve onay bekler
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 2. TEMEL MİMARİ AKIŞ (DEĞİŞMEZ)
 
-## Learn More
+UI → Features → Services → Data Access
 
-To learn more about Next.js, take a look at the following resources:
+- UI katmanı data layer’a ASLA erişmez
+- UI yalnızca features ile konuşur
+- Tüm iş mantığı features içindedir
+- Supabase erişimi sadece services katmanındadır
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 3. MODÜLER YAPI (ZORUNLU)
 
-## Deploy on Vercel
+ui/  
+→ Paylaşılan görsel bileşenler (form, tablo, layout)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+features/  
+→ İş modülleri  
+- serial-query  
+- products  
+- production-items  
+- report-templates  
+- users  
+- logs  
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+services/  
+→ Supabase erişimi, auth, storage, audit log
+
+lib/  
+→ Ortak yardımcılar (validation, formatter, constants)
+
+i18n/  
+→ Dil sözlükleri ve yardımcılar
+
+app/  
+→ Routing ve page kabukları  
+→ İş mantığı YOK
+
+---
+
+## 4. i18n STRATEJİSİ (KESİN)
+
+- Route-based i18n kullanılır
+- URL yapısı:
+	/tr
+	/en
+	/de
+
+- String-key yaklaşımı kullanılır
+- Çeviri dosyaları JSON veya TS olabilir
+- UI text’leri HARDCODE edilmez
+
+---
+
+## 5. GÜVENLİK & RLS (BAŞTAN VARSAYIM)
+
+- Tüm veri erişimi role-aware tasarlanır
+- “Sonra RLS ekleriz” YOK
+- Mimari en baştan RLS uyumlu kurulur
+- En sonda sadece policy sertleştirme yapılır
+
+---
+
+## 6. KULLANICI ROLLERİ (ÖZET)
+
+- visitor (anon)
+- admin
+- editor (ileride)
+
+Yetki kontrolü:
+- UI → sadece görünüm
+- Features → yetki kararı
+- Services → RLS uyumlu sorgu
+
+---
+
+## 7. GELİŞTİRME AŞAMALARI (SIRASI DEĞİŞMEZ)
+
+A) Temel iskelet  
+- Modül yapısı  
+- i18n çekirdeği  
+- Ortak UI altyapısı
+
+B) Ziyaretçi akışı  
+- Seri no sorgu  
+- Rapor görüntüleme  
+- Rapor indirme  
+- Talep mail/log kaydı
+
+C) Yetkili paneli  
+- Ürün / seri / test yönetimi  
+- Rapor şablonları
+
+D) Kullanıcı & rol yönetimi  
+- Audit loglar
+
+E) Güvenlik sertleştirme  
+- RLS denetimi  
+- Production ayarları
+
+---
+
+## 8. GIT KURALI
+
+- Her anlamlı adım ayrı commit
+- Çalışan sürüm bozulmaz
+- Geri dönüş her zaman mümkün olmalı
+
+---
+
+## 9. ÖNEMLİ SON KURAL
+
+AI ajanı:
+- Varsayım yapmaz
+- Kendi karar almaz
+- “Bence şöyle yapalım” demez
+
+Sadece isteneni yapar ve DURUR.
