@@ -11,6 +11,8 @@ Kurumsal test raporu yönetimi için Next.js tabanlı bir uygulama. Ziyaretçi s
 - Light/Dark tema seçimi (sidebar)
 - Admin paneli: daraltılabilir sidebar, ikon aksiyonları + tooltip, özel silme onay modali
 - Marka yönetimi: arama (ad/kod) ve A-Z / Z-A sıralama
+- Tema: Light / Soft / Dark (Soft daha yumuşak arka plan)
+- Marka logoları: yükleme, önizleme, modal tam boy görüntü
 
 ## Teknoloji
 
@@ -64,3 +66,11 @@ ADMIN_EMAILS=admin@firma.com,another@firma.com
 - Aksiyon butonları ikon kullanmalı ve tooltip (title) ile açıklama vermeli.
 - Kullanıcı şifre alanlarında güçlü şifre önerisi gösterilmeli; şifre görünürlüğü için göz ikonu bulunmalı.
 - Şifre e-posta ile gönderme aksiyonu için ikon (mockup) bulunmalı.
+
+## Marka Logosu
+
+- Storage bucket: brand_logos (public)
+- Dosya türleri: PNG, JPG, SVG
+- Maksimum boyut: 5 MB
+- PNG/JPG için genişlik limiti: 500px (aşıldığında otomatik optimize edilir)
+- Logo tablo sütunu: brands.logo_path

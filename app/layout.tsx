@@ -29,7 +29,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <Script id="theme-init" strategy="beforeInteractive">
-          {`try {var theme = localStorage.getItem('admin-theme'); if (theme === 'dark') { document.documentElement.classList.add('dark'); } else { document.documentElement.classList.remove('dark'); }} catch (e) {}`}
+          {`try {var theme = localStorage.getItem('admin-theme'); document.documentElement.classList.remove('dark'); document.documentElement.classList.remove('soft'); if (theme === 'dark') { document.documentElement.classList.add('dark'); } else if (theme === 'soft') { document.documentElement.classList.add('soft'); }} catch (e) {}`}
         </Script>
         {children}
       </body>

@@ -70,6 +70,7 @@ export function Users() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | UserStatus>("all");
   const [roleFilter, setRoleFilter] = useState<"all" | UserRole>("all");
+    const [brandFilter, setBrandFilter] = useState<"all" | "full" | string>("all");
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [isLoading, setIsLoading] = useState(true);
@@ -77,6 +78,7 @@ export function Users() {
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [passwordSuggestion, setPasswordSuggestion] = useState("");
+    const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const isEditing = useMemo(() => editingId !== null, [editingId]);
 
@@ -107,12 +109,14 @@ export function Users() {
     if (isOpen) {
       setPasswordSuggestion(generateStrongPassword());
       setShowPassword(false);
+        setInfoMessage(null);
     }
   }, [isOpen]);
 
   const openForCreate = () => {
     setEditingId(null);
     setForm(defaultFormState);
+      setInfoMessage(null);
     setIsOpen(true);
   };
 
@@ -121,6 +125,7 @@ export function Users() {
       setError("Geçersiz kullanıcı kimliği.");
       return;
     }
+      setInfoMessage(null);
     setEditingId(user.id);
     setForm({
       name: user.name,
@@ -139,6 +144,7 @@ export function Users() {
     setIsOpen(false);
     setEditingId(null);
     setForm(defaultFormState);
+      setInfoMessage(null);
   };
 
   const reloadUsers = async () => {
@@ -148,6 +154,11 @@ export function Users() {
 
   const handleSave = async () => {
     setError(null);
+      setInfoMessage(null);
+      if (!form.name.trim() || !form.email.trim() || !form.phone.trim() || !form.role) {
+          setError("Ad Soyad, E-posta, Telefon ve Rol zorunludur.");
+          return;
+      }
     const payload = {
       name: form.name,
       email: form.email,
@@ -229,7 +240,13 @@ export function Users() {
         statusFilter === "all" ||
         (statusFilter === "Aktif" ? user.active : !user.active);
       const matchesRole = roleFilter === "all" || user.role === roleFilter;
-      return matchesSearch && matchesStatus && matchesRole;
+        const matchesBrand =
+            brandFilter === "all"
+                ? true
+                : brandFilter === "full"
+                    ? user.brandIds.length === 0
+                    : user.brandIds.includes(brandFilter);
+        return matchesSearch && matchesStatus && matchesRole && matchesBrand;
     });
 
     return [...filtered].sort((first, second) => {
@@ -239,7 +256,7 @@ export function Users() {
       const order = firstValue > secondValue ? 1 : -1;
       return sortDirection === "asc" ? order : -order;
     });
-  }, [users, search, statusFilter, roleFilter, sortKey, sortDirection]);
+  }, [users, search, statusFilter, roleFilter, brandFilter, sortKey, sortDirection]);
 
   const brandLabelMap = useMemo(
     () => new Map(brands.map((brand) => [brand.id, brand.name])),
@@ -273,7 +290,13 @@ export function Users() {
         </div>
       )}
 
-      <div className="grid gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 lg:grid-cols-[2fr_1fr_1fr]">
+          {infoMessage && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-900/30 dark:text-emerald-200">
+                  {infoMessage}
+              </div>
+          )}
+
+          <div className="grid gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 lg:grid-cols-[2fr_1fr_1fr_1fr]">
         <div className="space-y-1">
           <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             Arama
@@ -317,6 +340,24 @@ export function Users() {
             <option value="test_officer">Test Yetkilisi</option>
           </select>
         </div>
+              <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                      Marka Yetkisi
+                  </label>
+                  <select
+                      value={brandFilter}
+                      onChange={(event) => setBrandFilter(event.target.value)}
+                      className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                  >
+                      <option value="all">Tümü</option>
+                      <option value="full">Tüm Markalar</option>
+                      {brands.map((brand) => (
+                          <option key={brand.id} value={brand.id}>
+                              {brand.name}
+                          </option>
+                      ))}
+                  </select>
+              </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -511,6 +552,7 @@ export function Users() {
                     setForm((prev) => ({ ...prev, name: event.target.value }))
                   }
                   placeholder="Ad Soyad"
+                                  required
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                 />
               </div>
@@ -523,6 +565,7 @@ export function Users() {
                   }
                   placeholder="ornek@firma.com"
                   type="email"
+                                  required
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                 />
               </div>
@@ -551,6 +594,7 @@ export function Users() {
                   name="phone"
                   inputMode="tel"
                   autoComplete="tel"
+                                  required
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                 />
               </div>
@@ -564,6 +608,7 @@ export function Users() {
                       role: event.target.value as UserRole,
                     }))
                   }
+                                  required
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                 >
                   <option value="admin">Admin</option>
@@ -697,18 +742,43 @@ export function Users() {
                   <span>Güçlü şifre önerisi:</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setForm((prev) => ({
-                        ...prev,
-                        password: passwordSuggestion,
-                      }))
-                    }
-                    title="Öneriyi şifre alanına yerleştir"
-                    aria-label="Öneriyi şifre alanına yerleştir"
+                                      onClick={async () => {
+                                          const next = passwordSuggestion || generateStrongPassword();
+                                          setForm((prev) => ({ ...prev, password: next }));
+                                          try {
+                                              await navigator.clipboard.writeText(next);
+                                              setInfoMessage("Şifre panoya kopyalandı.");
+                                          } catch {
+                                              setInfoMessage("Şifre alanına yerleştirildi.");
+                                          }
+                                      }}
+                                      title="Öneriyi şifre alanına yerleştir ve panoya kopyala"
+                                      aria-label="Öneriyi şifre alanına yerleştir ve panoya kopyala"
                     className="rounded-md border border-zinc-200 px-2 py-0.5 font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     {passwordSuggestion}
                   </button>
+                                  <button
+                                      type="button"
+                                      onClick={() => setPasswordSuggestion(generateStrongPassword())}
+                                      title="Öneriyi yenile"
+                                      aria-label="Öneriyi yenile"
+                                      className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                  >
+                                      <svg
+                                          aria-hidden="true"
+                                          className="h-3.5 w-3.5"
+                                          viewBox="0 0 24 24"
+                                          fill="none"
+                                          stroke="currentColor"
+                                          strokeWidth="2"
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                      >
+                                          <path d="M21 12a9 9 0 1 1-3-6.7" />
+                                          <path d="M21 3v6h-6" />
+                                      </svg>
+                                  </button>
                 </div>
               </div>
             </div>

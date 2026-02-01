@@ -39,14 +39,15 @@ type SidebarProps = {
 export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark" | "soft">("light");
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem("admin-theme");
-    const initial = stored === "dark" ? "dark" : "light";
+    const initial = stored === "dark" || stored === "soft" ? stored : "light";
     setTheme(initial);
     document.documentElement.classList.toggle("dark", initial === "dark");
+    document.documentElement.classList.toggle("soft", initial === "soft");
   }, []);
 
   useEffect(() => {
@@ -54,10 +55,11 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
     setIsCollapsed(stored === "true");
   }, []);
 
-  const setThemeMode = (mode: "light" | "dark") => {
+  const setThemeMode = (mode: "light" | "dark" | "soft") => {
     setTheme(mode);
     localStorage.setItem("admin-theme", mode);
     document.documentElement.classList.toggle("dark", mode === "dark");
+    document.documentElement.classList.toggle("soft", mode === "soft");
   };
 
   const handleLogout = async () => {
@@ -155,11 +157,11 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
           <div className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
             Tema
           </div>
-          <div className="mt-3 flex rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
             <button
               type="button"
               onClick={() => setThemeMode("light")}
-              className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                 theme === "light"
                   ? "bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
                   : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -169,8 +171,19 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
             </button>
             <button
               type="button"
+              onClick={() => setThemeMode("soft")}
+              className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                theme === "soft"
+                  ? "bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                  : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              }`}
+            >
+              Soft
+            </button>
+            <button
+              type="button"
               onClick={() => setThemeMode("dark")}
-              className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                 theme === "dark"
                   ? "bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
                   : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"

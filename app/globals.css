@@ -3,8 +3,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f5f4;
+  --foreground: #1c1917;
 }
 
 html {
@@ -15,6 +15,12 @@ html.dark {
   --background: #0a0a0a;
   --foreground: #ededed;
   color-scheme: dark;
+}
+
+html.soft {
+  --background: #e6dccf;
+  --foreground: #1f1c17;
+  color-scheme: light;
 }
 @theme inline {
   --color-background: var(--background);
@@ -27,4 +33,24 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+html:not(.dark) .bg-white {
+  background-color: #f9f7f4;
+}
+
+html:not(.dark) .bg-zinc-50 {
+  background-color: #f2f1ee;
+}
+
+html.soft .bg-white {
+  background-color: #f3efe9;
+}
+
+html.soft .bg-zinc-50 {
+  background-color: #ebe7e1;
+}
+
+html.soft .bg-zinc-100 {
+  background-color: #e6dccf;
 }

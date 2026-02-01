@@ -2,7 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Brand } from "@/services/brands/brandsService";
-import { getBrands } from "@/services/brands/brandsService";
+import {
+  createBrand,
+  deleteBrand,
+  getBrandLogoUrl,
+  getBrands,
+  updateBrand,
+  uploadBrandLogo,
+} from "@/services/brands/brandsService";
 
 type BrandFormState = {
   name: string;
@@ -25,13 +32,39 @@ export function Brands() {
   const [search, setSearch] = useState("");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [deleteTarget, setDeleteTarget] = useState<Brand | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [logoInfo, setLogoInfo] = useState<string | null>(null);
+  const [logoUrls, setLogoUrls] = useState<Record<string, string>>({});
+  const [previewLogoUrl, setPreviewLogoUrl] = useState<string | null>(null);
+
+  const isValidBrandId = (value?: string | null) =>
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value
+    );
 
   useEffect(() => {
     if (isLoaded) return;
-    void getBrands().then((data) => {
-      setBrands(data);
-      setIsLoaded(true);
-    });
+    void (async () => {
+      try {
+        const data = await getBrands();
+        setBrands(data);
+        const entries = data.map((brand) => [
+          brand.id,
+          brand.logoPath ? getBrandLogoUrl(brand.logoPath) : "",
+        ] as const);
+        setLogoUrls(Object.fromEntries(entries));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Yükleme başarısız");
+      } finally {
+        setIsLoaded(true);
+        setIsLoading(false);
+      }
+    })();
   }, [isLoaded]);
 
   const isEditing = useMemo(() => editingId !== null, [editingId]);
@@ -39,12 +72,24 @@ export function Brands() {
   const openForCreate = () => {
     setEditingId(null);
     setForm(defaultFormState);
+    setLogoFile(null);
+    setLogoPreview(null);
+    setLogoError(null);
+    setLogoInfo(null);
     setIsOpen(true);
   };
 
   const openForEdit = (brand: Brand) => {
+    if (!isValidBrandId(brand.id)) {
+      setError("Geçersiz marka kimliği.");
+      return;
+    }
     setEditingId(brand.id);
     setForm({ name: brand.name, code: brand.code, status: brand.status });
+    setLogoFile(null);
+    setLogoPreview(brand.logoPath ? logoUrls[brand.id] ?? null : null);
+    setLogoError(null);
+    setLogoInfo(null);
     setIsOpen(true);
   };
 
@@ -52,47 +97,171 @@ export function Brands() {
     setIsOpen(false);
     setEditingId(null);
     setForm(defaultFormState);
+    setLogoFile(null);
+    setLogoPreview(null);
+    setLogoError(null);
+    setLogoInfo(null);
   };
 
-  const handleSave = () => {
-    if (isEditing && editingId) {
-      setBrands((prev) =>
-        prev.map((item) =>
-          item.id === editingId ? { ...item, ...form } : item
-        )
-      );
-      closeModal();
-      return;
+  const validateLogoFile = async (file: File) => {
+    const allowed = ["image/png", "image/jpeg", "image/svg+xml"];
+    if (!allowed.includes(file.type)) {
+      return "Sadece PNG, JPG veya SVG yükleyin.";
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return "Dosya boyutu 5 MB sınırını geçemez.";
+    }
+    if (file.type === "image/svg+xml") {
+      return null;
+    }
+    return null;
+  };
+
+  const resizeImageToWidth = async (file: File, maxWidth: number) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    const { width, height } = await new Promise<{ width: number; height: number }>(
+      (resolve, reject) => {
+        img.onload = () => resolve({ width: img.width, height: img.height });
+        img.onerror = () => reject(new Error("Logo okunamadı"));
+        img.src = url;
+      }
+    ).finally(() => URL.revokeObjectURL(url));
+
+    if (width <= maxWidth) {
+      return file;
     }
 
-    const newBrand: Brand = {
-      id: `br-${Date.now()}`,
-      name: form.name,
-      code: form.code,
-      status: form.status,
-    };
-    setBrands((prev) => [newBrand, ...prev]);
-    closeModal();
+    const ratio = maxWidth / width;
+    const canvas = document.createElement("canvas");
+    canvas.width = maxWidth;
+    canvas.height = Math.round(height * ratio);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Logo işlenemedi");
+    }
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (result) => (result ? resolve(result) : reject(new Error("Logo işlenemedi"))),
+        file.type,
+        0.92
+      );
+    });
+
+    return new File([blob], file.name, { type: file.type });
+  };
+
+  const handleLogoChange = async (file: File | null) => {
+    if (!file) {
+      setLogoFile(null);
+      setLogoPreview(null);
+      setLogoError(null);
+      setLogoInfo(null);
+      return;
+    }
+    const validationError = await validateLogoFile(file).catch(
+      () => "Logo doğrulanamadı."
+    );
+    if (validationError) {
+      setLogoError(validationError);
+      setLogoFile(null);
+      setLogoPreview(null);
+      setLogoInfo(null);
+      return;
+    }
+    setLogoError(null);
+    let nextFile = file;
+    try {
+      if (file.type !== "image/svg+xml") {
+        const optimized = await resizeImageToWidth(file, 500);
+        if (optimized !== file) {
+          nextFile = optimized;
+          setLogoInfo(
+            "Dosyanız 500 pikselden geniş olduğu için optimize edilmiştir."
+          );
+        } else {
+          setLogoInfo(null);
+        }
+      } else {
+        setLogoInfo(null);
+      }
+    } catch {
+      setLogoInfo(null);
+    }
+    setLogoFile(nextFile);
+    setLogoPreview(URL.createObjectURL(nextFile));
+  };
+
+  const reloadBrands = async () => {
+    const data = await getBrands();
+    setBrands(data);
+    const entries = data.map((brand) => [
+      brand.id,
+      brand.logoPath ? getBrandLogoUrl(brand.logoPath) : "",
+    ] as const);
+    setLogoUrls(Object.fromEntries(entries));
+  };
+
+  const handleSave = async () => {
+    setError(null);
+    try {
+      if (isEditing && editingId) {
+        await updateBrand(editingId, form);
+        if (logoFile) {
+          const path = await uploadBrandLogo(editingId, logoFile);
+          await updateBrand(editingId, { logoPath: path });
+        }
+      } else {
+        const created = await createBrand(form);
+        const createdId = created?.id as string | undefined;
+        if (createdId && logoFile) {
+          const path = await uploadBrandLogo(createdId, logoFile);
+          await updateBrand(createdId, { logoPath: path });
+        } else if (!createdId && logoFile) {
+          setError("Logo yüklemek için marka kaydı oluşturulamadı.");
+        }
+      }
+      await reloadBrands();
+      closeModal();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kaydetme başarısız");
+    }
   };
 
   const handleDelete = (brand: Brand) => {
     setDeleteTarget(brand);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleteTarget) return;
-    setBrands((prev) => prev.filter((item) => item.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    if (!isValidBrandId(deleteTarget.id)) {
+      setError("Geçersiz marka kimliği.");
+      return;
+    }
+    try {
+      await deleteBrand(deleteTarget.id);
+      await reloadBrands();
+      setDeleteTarget(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Silme başarısız");
+    }
   };
 
-  const toggleStatus = (brand: Brand) => {
-    setBrands((prev) =>
-      prev.map((item) =>
-        item.id === brand.id
-          ? { ...item, status: item.status === "Aktif" ? "Pasif" : "Aktif" }
-          : item
-      )
-    );
+  const toggleStatus = async (brand: Brand) => {
+    if (!isValidBrandId(brand.id)) {
+      setError("Geçersiz marka kimliği.");
+      return;
+    }
+    try {
+      await updateBrand(brand.id, {
+        status: brand.status === "Aktif" ? "Pasif" : "Aktif",
+      });
+      await reloadBrands();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Güncelleme başarısız");
+    }
   };
 
   const visibleBrands = useMemo(() => {
@@ -131,6 +300,12 @@ export function Brands() {
         </button>
       </header>
 
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-900/30 dark:text-red-200">
+          {error}
+        </div>
+      )}
+
       <div className="grid gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:grid-cols-[2fr_1fr]">
         <div className="space-y-1">
           <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
@@ -165,6 +340,7 @@ export function Brands() {
           <table className="min-w-full divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
             <thead className="bg-zinc-50 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
               <tr>
+                <th className="px-4 py-3">Logo</th>
                 <th className="px-4 py-3">Marka Adı</th>
                 <th className="px-4 py-3">Kod</th>
                 <th className="px-4 py-3">Durum</th>
@@ -172,8 +348,34 @@ export function Brands() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {visibleBrands.map((brand) => (
+              {isLoading ? (
+                <tr>
+                  <td className="px-4 py-6 text-sm text-zinc-500" colSpan={5}>
+                    Yükleniyor...
+                  </td>
+                </tr>
+              ) : (
+                visibleBrands.map((brand) => (
                 <tr key={brand.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-950">
+                  <td className="px-4 py-3">
+                    {brand.logoPath ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewLogoUrl(logoUrls[brand.id] || "")}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white p-1 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+                        title="Logoyu büyüt"
+                        aria-label="Logoyu büyüt"
+                      >
+                        <img
+                          src={logoUrls[brand.id] || ""}
+                          alt={`${brand.name} logo`}
+                          className="h-6 w-6 object-contain"
+                        />
+                      </button>
+                    ) : (
+                      <span className="text-xs text-zinc-400">-</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
                     {brand.name}
                   </td>
@@ -243,7 +445,7 @@ export function Brands() {
                     </div>
                   </td>
                 </tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>
@@ -309,6 +511,39 @@ export function Brands() {
                   <option value="Pasif">Pasif</option>
                 </select>
               </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Logo</label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/svg+xml"
+                  onChange={(event) =>
+                    handleLogoChange(event.target.files?.[0] ?? null)
+                  }
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-600 outline-none file:mr-3 file:rounded-md file:border-0 file:bg-zinc-200 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-zinc-700 hover:file:bg-zinc-300 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-200 dark:hover:file:bg-zinc-700"
+                />
+                <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                  PNG/JPG/SVG, maksimum 5MB, genişlik ≤ 500px (SVG hariç).
+                </div>
+                {logoError && (
+                  <div className="text-xs text-red-600 dark:text-red-300">
+                    {logoError}
+                  </div>
+                )}
+                {logoInfo && (
+                  <div className="text-xs text-emerald-600 dark:text-emerald-300">
+                    {logoInfo}
+                  </div>
+                )}
+                {logoPreview && (
+                  <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+                    <img
+                      src={logoPreview}
+                      alt="Logo önizleme"
+                      className="h-16 w-16 rounded-md object-contain"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -365,6 +600,35 @@ export function Brands() {
               >
                 Sil
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewLogoUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div className="w-full max-w-3xl rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-semibold">Logo Önizleme</h2>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                  Tam boyut görünüm.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewLogoUrl(null)}
+                className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mt-4 flex items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 p-6 dark:border-zinc-800 dark:bg-zinc-950">
+              <img
+                src={previewLogoUrl}
+                alt="Logo önizleme"
+                className="max-h-[70vh] w-auto max-w-full object-contain"
+              />
             </div>
           </div>
         </div>
