@@ -129,6 +129,11 @@ ALTER TABLE public.brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_translations ENABLE ROW LEVEL SECURITY;
 
+-- products (ürün görseli ve açıklama)
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS description text,
+  ADD COLUMN IF NOT EXISTS image_path text;
+
 CREATE POLICY "brands_read_public"
   ON public.brands FOR SELECT
   USING (true);

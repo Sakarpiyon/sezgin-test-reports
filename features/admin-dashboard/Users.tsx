@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
 import {
   createUser,
   deleteUser,
@@ -171,7 +172,7 @@ export function Users() {
     };
 
     try {
-      if (isEditing && isValidUserId(editingId)) {
+      if (isEditing && editingId && isValidUserId(editingId)) {
         await updateUser(editingId, payload);
       } else if (isEditing) {
         setError("Geçersiz kullanıcı kimliği.");
@@ -266,6 +267,25 @@ export function Users() {
   const sortIndicator = (key: SortKey) =>
     sortKey === key ? (sortDirection === "asc" ? "↑" : "↓") : "";
 
+  const handleExportUsers = () => {
+    const rows = visibleUsers.map((user) => ({
+      "Ad Soyad": user.name || "",
+      "E-posta": user.email || "",
+      "Rol": roleLabel(user.role),
+      "Firma": user.companyName || "",
+      "Telefon": user.phone || "",
+      "Markalar": user.brandIds.length
+        ? user.brandIds.map((id) => brandLabelMap.get(id) ?? id).join(", ")
+        : "Tüm Markalar",
+      "Durum": user.active ? "Aktif" : "Pasif",
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Kullanıcılar");
+    const date = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(workbook, `kullanicilar-${date}.xlsx`);
+  };
+
   return (
     <section className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -275,13 +295,22 @@ export function Users() {
             Kullanıcı listesi ve temel işlemler.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openForCreate}
-          className="inline-flex items-center justify-center rounded-lg bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-        >
-          Yeni Kullanıcı
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={handleExportUsers}
+            className="inline-flex items-center justify-center rounded-lg border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            Excel'e İndir
+          </button>
+          <button
+            type="button"
+            onClick={openForCreate}
+            className="inline-flex items-center justify-center rounded-lg bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+          >
+            Yeni Kullanıcı
+          </button>
+        </div>
       </header>
 
       {error && (

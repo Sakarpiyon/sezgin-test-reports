@@ -1,0 +1,15 @@
+<svg width="768" height="768" viewBox="0 0 768 768" xmlns="http://www.w3.org/2000/svg">
+  <rect width="768" height="768" fill="#f3f4f6"/>
+  <g fill="none" stroke="#c7c7c7" stroke-width="10">
+    <path d="M198 264L384 176l186 88v208l-186 88-186-88V264z"/>
+    <path d="M198 264l186 88 186-88"/>
+    <path d="M384 352v296"/>
+    <path d="M454 222h80l36 44-80 36"/>
+  </g>
+  <text x="384" y="545" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="46" fill="#9ca3af" font-weight="700">
+    ÜRÜN GÖRSELİ
+  </text>
+  <text x="384" y="600" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="36" fill="#9ca3af" font-weight="700">
+    GÜNCELLENECEKTİR
+  </text>
+</svg>

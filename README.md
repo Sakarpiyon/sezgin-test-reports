@@ -13,6 +13,8 @@ Kurumsal test raporu yönetimi için Next.js tabanlı bir uygulama. Ziyaretçi s
 - Marka yönetimi: arama (ad/kod) ve A-Z / Z-A sıralama
 - Tema: Light / Soft / Dark (Soft daha yumuşak arka plan)
 - Marka logoları: yükleme, önizleme, modal tam boy görüntü
+- Ürün yönetimi: veritabanı bağlantısı, görsel yükleme ve filtreleme
+- Excel dışa aktarma: Ürünler ve Kullanıcılar
 
 ## Teknoloji
 
@@ -74,3 +76,35 @@ ADMIN_EMAILS=admin@firma.com,another@firma.com
 - Maksimum boyut: 5 MB
 - PNG/JPG için genişlik limiti: 500px (aşıldığında otomatik optimize edilir)
 - Logo tablo sütunu: brands.logo_path
+
+## Ürün Görseli
+
+- Storage bucket: products (public)
+- Dosya türleri: PNG, JPG, SVG
+- Maksimum boyut: 5 MB
+- Görsel tablo sütunu: products.image_path
+
+## Ürün Yapısı (DB)
+
+- products
+  - product_code (text)
+  - brand_id (uuid)
+  - report_template_code (text, nullable)
+  - active (bool)
+  - description (text)
+  - image_path (text)
+- product_translations
+  - product_code (text)
+  - lang (text)
+  - product_name (text)
+
+## Excel Dışa Aktarma
+
+- Ürünler: liste/filtre sonucu indirilir.
+- Kullanıcılar: liste/filtre sonucu indirilir.
+- Dosya adı formatı: urunler-YYYY-MM-DD.xlsx, kullanicilar-YYYY-MM-DD.xlsx
+
+## Storage RLS (özet)
+
+- products bucket için okuma public, yazma/güncelleme/silme admin.
+- brand_logos bucket için okuma public, yazma/güncelleme/silme admin.
