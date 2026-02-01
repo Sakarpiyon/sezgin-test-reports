@@ -18,6 +18,9 @@ Kurumsal test raporu yönetimi için Next.js tabanlı bir uygulama. Ziyaretçi s
 - Varsayılan marka seçimi (tek marka)
 - Admin menü başlıkları güncellendi (Yardım + Uygulama Hakkında)
 - Admin ekran yenilemede kaldığın sekme korunur
+- Şablon-ürün eşleştirme: geçerlilik tarihi ile zaman bazlı atama
+- Seri yönetimi: tekli/toplu seri üretimi, çakışma kontrolü, ardışık numara önerisi
+- Seri sorgu: üretim tarihinden +3 yıl geçerlilik bilgisi
 
 ## Teknoloji
 
@@ -101,6 +104,27 @@ ADMIN_EMAILS=admin@firma.com,another@firma.com
   - product_code (text)
   - lang (text)
   - product_name (text)
+
+## Seri Yönetimi (DB)
+
+- production_items
+  - id (uuid)
+  - serial_no (text)
+  - serial_prefix (text)
+  - serial_number (int)
+  - production_date (date)
+  - product_code (text)
+  - report_template_code (text)
+- product_report_templates
+  - product_code (text)
+  - template_code (text)
+  - effective_from (date)
+  - is_primary (bool)
+
+Notlar:
+- Seri aralığı filtrelerinde min/max değerler DB'den okunur.
+- Şablon ataması üretim tarihine göre en güncel effective_from kaydına göre yapılır.
+- Seri sorgu ekranı, raporun 3 yıllık geçerlilik süresini gösterir.
 
 ## Excel Dışa Aktarma
 

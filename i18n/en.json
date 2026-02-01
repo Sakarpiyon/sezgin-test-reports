@@ -10,5 +10,7 @@
   "serial.result.product_name": "Ürün adı",
   "serial.result.product_code": "Ürün kodu",
 "serial.result.production_date": "Üretim tarihi",
+"serial.result.valid_until": "Geçerlilik tarihi",
+"serial.result.expired_warning": "Raporun 3 yıllık geçerlilik süresi dolmuştur.",
 "serial.error.generic": "Bir hata oluştu. Lütfen tekrar deneyin."
 }

@@ -75,6 +75,8 @@ export function SerialQuery() {
         productNameLabel={t("serial.result.product_name")}
         productCodeLabel={t("serial.result.product_code")}
         productionDateLabel={t("serial.result.production_date")}
+              validUntilLabel={t("serial.result.valid_until")}
+              expiredWarningLabel={t("serial.result.expired_warning")}
       />
     </section>
   );

@@ -14,7 +14,7 @@ import {
     type ProductStatus,
 } from "@/services/products/productsService";
 import {
-    getReportTemplates,
+    getReportTemplateOptions,
     type ReportTemplateOption,
 } from "@/services/report-templates/reportTemplatesService";
 
@@ -90,7 +90,7 @@ export function Products() {
               const [productsData, brandsData, templatesData] = await Promise.all([
                   getProducts(),
                   getBrands(),
-                  getReportTemplates(),
+                  getReportTemplateOptions(),
               ]);
               setProducts(productsData);
               setBrands(brandsData);

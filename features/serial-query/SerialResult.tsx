@@ -9,6 +9,8 @@ type SerialResultProps = {
   productNameLabel: string;
   productCodeLabel: string;
   productionDateLabel: string;
+    validUntilLabel: string;
+    expiredWarningLabel: string;
 };
 
 export function SerialResult({
@@ -18,6 +20,8 @@ export function SerialResult({
   productNameLabel,
   productCodeLabel,
   productionDateLabel,
+    validUntilLabel,
+    expiredWarningLabel,
 }: SerialResultProps) {
   if (result === undefined) {
     return null;
@@ -37,7 +41,14 @@ export function SerialResult({
               <dd className="text-zinc-900">{result.productCode}</dd>
               <dt className="font-medium text-zinc-600">{productionDateLabel}</dt>
               <dd className="text-zinc-900">{result.productionDate || "-"}</dd>
+              <dt className="font-medium text-zinc-600">{validUntilLabel}</dt>
+              <dd className="text-zinc-900">{result.validUntil || "-"}</dd>
       </dl>
+          {result.isExpired && (
+              <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                  {expiredWarningLabel}
+              </p>
+          )}
     </div>
   );
 }

@@ -8,12 +8,14 @@ type SerialReport = {
   productCode: string;
   productionDate: string;
   reportTemplateId: string | null;
+    validUntil: string | null;
+    isExpired: boolean;
 };
 
 type SerialQueryRow = {
-  serial: string;
+    serial_no: string;
   production_date: string | null;
-  report_template_id: string | null;
+    report_template_code: string | null;
   products: {
     product_code: string;
     product_translations: Array<{
@@ -36,11 +38,11 @@ export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient();
 
   const { data, error } = await supabase
-    .from("serials")
+      .from("production_items")
     .select(
-      "serial, production_date, report_template_id, products:product_code ( product_code, product_translations ( product_name, lang ) )"
+        "serial_no, production_date, report_template_code, products:product_code ( product_code, product_translations ( product_name, lang ) )"
     )
-    .eq("serial", normalized)
+      .eq("serial_no", normalized)
     .eq("products.product_translations.lang", locale)
     .maybeSingle<SerialQueryRow>();
 
@@ -62,12 +64,25 @@ export async function POST(request: Request) {
 
   const translation = data.products.product_translations?.[0];
 
+    const productionDate = data.production_date ?? "";
+    let validUntil: string | null = null;
+    let isExpired = false;
+    if (productionDate) {
+        const base = new Date(productionDate);
+        const expires = new Date(base);
+        expires.setFullYear(base.getFullYear() + 3);
+        validUntil = expires.toISOString().slice(0, 10);
+        isExpired = new Date() > expires;
+    }
+
   const result: SerialReport = {
-    serial: data.serial,
+      serial: data.serial_no,
     productName: translation?.product_name ?? "",
     productCode: data.products.product_code,
-    productionDate: data.production_date ?? "",
-    reportTemplateId: data.report_template_id ?? null,
+      productionDate,
+      reportTemplateId: data.report_template_code ?? null,
+      validUntil,
+      isExpired,
   };
 
   return NextResponse.json({ data: result });
