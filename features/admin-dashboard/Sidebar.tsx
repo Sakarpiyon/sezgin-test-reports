@@ -17,17 +17,21 @@ export type AdminSection =
   | "serials"
   | "logs"
   | "report-templates"
-  | "statistics";
+  | "statistics"
+  | "help"
+  | "about";
 
 const items: SidebarItem[] = [
-  { id: "overview", label: "Genel Bakış" },
-  { id: "users", label: "Kullanıcılar" },
+  { id: "overview", label: "Genel Durum" },
+  { id: "users", label: "Kullanıcı Yönetimi" },
   { id: "brands", label: "Marka Yönetimi" },
-  { id: "products", label: "Ürünler" },
-  { id: "report-templates", label: "Test Rapor Şablonları" },
-  { id: "serials", label: "Seri & Test Sonuçları" },
-  { id: "logs", label: "Loglar" },
+  { id: "products", label: "Ürün Yönetimi" },
+  { id: "report-templates", label: "Şablon Yönetimi" },
+  { id: "serials", label: "Test Raporları Yönetimi" },
   { id: "statistics", label: "İstatistik Raporları" },
+  { id: "logs", label: "Log Yönetimi" },
+  { id: "help", label: "Yardım" },
+  { id: "about", label: "Uygulama Hakkında" },
 ];
 
 type SidebarProps = {
@@ -94,7 +98,7 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
       <div className={`mb-6 ${isCollapsed ? "flex flex-col items-center gap-3" : ""}`}>
         <div className="flex w-full items-center justify-between">
           <div className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
-            {isCollapsed ? "AP" : "Admin Paneli"}
+            {isCollapsed ? "TR" : ""}
           </div>
           <button
             type="button"
@@ -118,7 +122,7 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
         </div>
         {!isCollapsed && (
           <div className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            Sezgin Test Reports
+            Test Raporları Yönetim Paneli
           </div>
         )}
       </div>

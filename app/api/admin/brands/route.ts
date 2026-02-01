@@ -7,6 +7,7 @@ type BrandPayload = {
   code: string;
   status: "Aktif" | "Pasif";
   logoPath?: string | null;
+  isDefault?: boolean;
 };
 
 async function ensureAdmin(request: Request) {
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("brands")
-    .select("id, name, code, status, logo_path")
+    .select("id, name, code, status, logo_path, default")
     .order("name", { ascending: true });
 
   if (error) {
@@ -66,6 +67,7 @@ export async function GET(request: Request) {
     code: brand.code,
     status: brand.status,
     logoPath: brand.logo_path ?? null,
+    isDefault: brand.default ?? false,
   }));
 
   return NextResponse.json({ brands });
@@ -81,6 +83,10 @@ export async function POST(request: Request) {
   }
 
   const admin = createSupabaseAdminClient();
+  if (body.isDefault) {
+    await admin.from("brands").update({ default: false }).neq("id", "");
+  }
+
   const { data, error } = await admin
     .from("brands")
     .insert({
@@ -88,6 +94,7 @@ export async function POST(request: Request) {
       code: body.code,
       status: body.status,
       logo_path: body.logoPath ?? null,
+      default: body.isDefault ?? false,
     })
     .select("id")
     .single();

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -25,12 +24,17 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try {var theme = localStorage.getItem('admin-theme'); document.documentElement.classList.remove('dark'); document.documentElement.classList.remove('soft'); if (theme === 'dark') { document.documentElement.classList.add('dark'); } else if (theme === 'soft') { document.documentElement.classList.add('soft'); }} catch (e) {}",
+          }}
+        />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <Script id="theme-init" strategy="beforeInteractive">
-          {`try {var theme = localStorage.getItem('admin-theme'); document.documentElement.classList.remove('dark'); document.documentElement.classList.remove('soft'); if (theme === 'dark') { document.documentElement.classList.add('dark'); } else if (theme === 'soft') { document.documentElement.classList.add('soft'); }} catch (e) {}`}
-        </Script>
         {children}
       </body>
     </html>

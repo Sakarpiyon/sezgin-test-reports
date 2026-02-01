@@ -6,6 +6,7 @@ export type Brand = {
   code: string;
   status: "Aktif" | "Pasif";
   logoPath?: string | null;
+  isDefault?: boolean;
 };
 
 export type BrandPayload = {
@@ -13,6 +14,7 @@ export type BrandPayload = {
   code: string;
   status: Brand["status"];
   logoPath?: string | null;
+  isDefault?: boolean;
 };
 
 const LOGO_BUCKET = "brand_logos";

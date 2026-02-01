@@ -18,7 +18,7 @@ import {
     type ReportTemplateOption,
 } from "@/services/report-templates/reportTemplatesService";
 
-const PRODUCT_PLACEHOLDER_SRC = "/placeholder-product.svg";
+const PRODUCT_PLACEHOLDER_SRC = "/placeholder-product.png";
 
 type ProductFormState = {
   code: string;
@@ -32,11 +32,14 @@ type ProductFormState = {
 const getDefaultTemplateCode = (templates: ReportTemplateOption[]) =>
     templates.find((template) => template.status === "Aktif")?.code ?? "";
 
+const getDefaultBrandId = (brands: Brand[]) =>
+    brands.find((brand) => brand.isDefault)?.id ?? brands[0]?.id ?? "";
+
 const buildDefaultFormState = (
     brands: Brand[],
     templates: ReportTemplateOption[]
 ): ProductFormState => {
-    const brandId = brands[0]?.id ?? "";
+    const brandId = getDefaultBrandId(brands);
     return {
         code: "",
         name: "",
@@ -48,6 +51,10 @@ const buildDefaultFormState = (
 };
 
 export function Products() {
+    const placeholderUrl =
+        typeof window === "undefined"
+            ? PRODUCT_PLACEHOLDER_SRC
+            : new URL(PRODUCT_PLACEHOLDER_SRC, window.location.origin).toString();
     const [products, setProducts] = useState<Product[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
     const [templates, setTemplates] = useState<ReportTemplateOption[]>([]);
@@ -128,6 +135,17 @@ export function Products() {
             setForm((prev) => ({ ...prev, templateCode: nextTemplateCode }));
         }
     }, [availableTemplates, form.brandId, form.templateCode, templates]);
+
+    useEffect(() => {
+        if (form.brandId) return;
+        const brandId = getDefaultBrandId(brands);
+        if (!brandId) return;
+        setForm((prev) => ({
+            ...prev,
+            brandId,
+            templateCode: getDefaultTemplateCode(templates),
+        }));
+    }, [brands, form.brandId, templates]);
 
   const openForCreate = () => {
       setEditingCode(null);
@@ -263,18 +281,6 @@ export function Products() {
       setImagePreview(URL.createObjectURL(nextFile));
   };
 
-    const fetchPlaceholderFile = async () => {
-        const response = await fetch(
-            typeof window === "undefined"
-                ? PRODUCT_PLACEHOLDER_SRC
-                : new URL(PRODUCT_PLACEHOLDER_SRC, window.location.origin).toString()
-        );
-        if (!response.ok) return null;
-        const blob = await response.blob();
-        return new File([blob], "placeholder-product.svg", {
-            type: blob.type || "image/svg+xml",
-        });
-    };
 
     const reloadProducts = async () => {
         const data = await getProducts();
@@ -329,12 +335,6 @@ export function Products() {
                 if (imageFile) {
                     const path = await uploadProductImage(createdCode, imageFile);
                     await updateProduct(createdCode, { imagePath: path });
-                } else {
-                    const placeholderFile = await fetchPlaceholderFile();
-                    if (placeholderFile) {
-                        const path = await uploadProductImage(createdCode, placeholderFile);
-                        await updateProduct(createdCode, { imagePath: path });
-                    }
                 }
             }
         }
@@ -555,9 +555,9 @@ export function Products() {
                               </tr>
                           ) : (
                               visibleProducts.map((product) => {
-                                  const imageSrc = product.imagePath
-                                      ? imageUrls[product.code] || PRODUCT_PLACEHOLDER_SRC
-                                      : PRODUCT_PLACEHOLDER_SRC;
+                                    const imageSrc = product.imagePath
+                                        ? imageUrls[product.code] || placeholderUrl
+                                        : placeholderUrl;
                                   return (
                                       <tr
                           key={product.code}
@@ -576,10 +576,10 @@ export function Products() {
                                       alt={`${product.name || product.code} görsel`}
                                       className="h-7 w-7 object-contain"
                                                         onError={(event) => {
-                                                            if (event.currentTarget.src.endsWith(PRODUCT_PLACEHOLDER_SRC)) {
+                                                            if (event.currentTarget.src.includes("placeholder-product.png")) {
                                                                 return;
                                                             }
-                                                            event.currentTarget.src = PRODUCT_PLACEHOLDER_SRC;
+                                                            event.currentTarget.src = placeholderUrl;
                                                         }}
                                   />
                               </button>
@@ -737,18 +737,18 @@ export function Products() {
                                   <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-950">
                                       <img
                                           src={
-                                              imagePreview ||
-                                              (isEditing
-                                                  ? imageUrls[form.code] || PRODUCT_PLACEHOLDER_SRC
-                                                  : PRODUCT_PLACEHOLDER_SRC)
+                                                imagePreview ||
+                                                (isEditing
+                                                    ? imageUrls[form.code] || placeholderUrl
+                                                    : placeholderUrl)
                                           }
                                           alt="Ürün görseli"
                                           className="h-full w-full object-contain"
                                             onError={(event) => {
-                                                if (event.currentTarget.src.endsWith(PRODUCT_PLACEHOLDER_SRC)) {
+                                                if (event.currentTarget.src.includes("placeholder-product.png")) {
                                                     return;
                                                 }
-                                                event.currentTarget.src = PRODUCT_PLACEHOLDER_SRC;
+                                                event.currentTarget.src = placeholderUrl;
                                             }}
                                       />
                                   </div>
@@ -922,9 +922,15 @@ export function Products() {
               </div>
           )}
 
-          {previewImageUrl && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-                  <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
+            {previewImageUrl && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4"
+                    onClick={() => setPreviewImageUrl(null)}
+                >
+                    <div
+                        className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900"
+                        onClick={(event) => event.stopPropagation()}
+                    >
                       <div className="flex items-start justify-between">
                           <div>
                               <h2 className="text-lg font-semibold">Ürün Görseli</h2>
@@ -946,10 +952,10 @@ export function Products() {
                               alt="Ürün görseli"
                               className="max-h-[420px] w-full rounded-xl object-contain"
                                 onError={(event) => {
-                                    if (event.currentTarget.src.endsWith(PRODUCT_PLACEHOLDER_SRC)) {
+                                      if (event.currentTarget.src.includes("placeholder-product.png")) {
                                         return;
                                     }
-                                    event.currentTarget.src = PRODUCT_PLACEHOLDER_SRC;
+                                    event.currentTarget.src = placeholderUrl;
                                 }}
                           />
                       </div>

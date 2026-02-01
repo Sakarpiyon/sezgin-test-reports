@@ -7,6 +7,7 @@ type BrandUpdatePayload = {
   code?: string;
   status?: "Aktif" | "Pasif";
   logoPath?: string | null;
+  isDefault?: boolean;
   brandId?: string | null;
 };
 
@@ -73,12 +74,20 @@ export async function PATCH(
   if (body.code !== undefined) updates.code = body.code;
   if (body.status !== undefined) updates.status = body.status;
   if (body.logoPath !== undefined) updates.logo_path = body.logoPath;
+  if (body.isDefault !== undefined) updates.default = body.isDefault;
 
   if (!Object.keys(updates).length) {
     return NextResponse.json({ ok: true });
   }
 
   const admin = createSupabaseAdminClient();
+
+  if (body.isDefault) {
+    await admin
+      .from("brands")
+      .update({ default: false })
+      .neq("id", effectiveBrandId);
+  }
   const { error } = await admin
     .from("brands")
     .update(updates)

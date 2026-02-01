@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Sidebar, type AdminSection } from "@/features/admin-dashboard/Sidebar";
 import { Overview } from "@/features/admin-dashboard/Overview";
 import { Users } from "@/features/admin-dashboard/Users";
@@ -10,6 +10,8 @@ import { ReportTemplates } from "@/features/admin-dashboard/ReportTemplates";
 import { Serials } from "@/features/admin-dashboard/Serials";
 import { Logs } from "@/features/admin-dashboard/Logs";
 import { StatisticsReports } from "@/features/admin-dashboard/StatisticsReports";
+import { Help } from "./Help";
+import { About } from "./About";
 
 const DEFAULT_SECTION: AdminSection = "overview";
 
@@ -18,6 +20,23 @@ export function AdminDashboard() {
     DEFAULT_SECTION
   );
   const [role, setRole] = useState<"admin" | "test_officer">("admin");
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  useLayoutEffect(() => {
+    if (typeof window === "undefined") return;
+    const stored = window.localStorage.getItem("admin-section") as
+      | AdminSection
+      | null;
+    if (stored) {
+      setActiveSection(stored);
+    }
+    setIsHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem("admin-section", activeSection);
+  }, [activeSection]);
 
   useEffect(() => {
     let isMounted = true;
@@ -47,8 +66,10 @@ export function AdminDashboard() {
       "products",
       "report-templates",
       "serials",
-      "logs",
       "statistics",
+      "logs",
+      "help",
+      "about",
     ];
   }, [role]);
 
@@ -57,6 +78,10 @@ export function AdminDashboard() {
       setActiveSection("overview");
     }
   }, [activeSection, allowedSections]);
+
+  if (!isHydrated) {
+    return null;
+  }
 
   return (
       <div className="min-h-screen bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
@@ -75,6 +100,8 @@ export function AdminDashboard() {
           {activeSection === "serials" && <Serials />}
           {activeSection === "logs" && <Logs />}
           {activeSection === "statistics" && <StatisticsReports />}
+          {activeSection === "help" && <Help />}
+          {activeSection === "about" && <About />}
         </main>
       </div>
     </div>
