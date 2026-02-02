@@ -70,7 +70,9 @@ ALTER TABLE public.product_report_templates ENABLE ROW LEVEL SECURITY;
 -- report_templates (meta bilgiler)
 ALTER TABLE public.report_templates
   ADD COLUMN IF NOT EXISTS name text,
-  ADD COLUMN IF NOT EXISTS description text;
+  ADD COLUMN IF NOT EXISTS description text,
+  ADD COLUMN IF NOT EXISTS fixed_template_key text,
+  ADD COLUMN IF NOT EXISTS fixed_template_data jsonb;
 
 -- audit_logs (triggerler için değişiklik alanı)
 ALTER TABLE public.audit_logs
@@ -297,3 +299,31 @@ CREATE POLICY "products_read_public"
 CREATE POLICY "product_translations_read_public"
   ON public.product_translations FOR SELECT
   USING (true);
+
+-- 4) Storage: templates bucket (public read, admin write)
+insert into storage.buckets (id, name, public)
+values ('templates', 'templates', true)
+on conflict (id) do update set public = true;
+
+alter table storage.objects enable row level security;
+
+drop policy if exists "templates_public_read" on storage.objects;
+drop policy if exists "templates_admin_insert" on storage.objects;
+drop policy if exists "templates_admin_update" on storage.objects;
+drop policy if exists "templates_admin_delete" on storage.objects;
+
+create policy "templates_public_read"
+  on storage.objects for select
+  using (bucket_id = 'templates');
+
+create policy "templates_admin_insert"
+  on storage.objects for insert
+  with check (bucket_id = 'templates' and public.is_admin());
+
+create policy "templates_admin_update"
+  on storage.objects for update
+  using (bucket_id = 'templates' and public.is_admin());
+
+create policy "templates_admin_delete"
+  on storage.objects for delete
+  using (bucket_id = 'templates' and public.is_admin());

@@ -67,17 +67,67 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  const productCodes = (data ?? []).map((product) => product.product_code);
+  let assignmentMap = new Map<
+    string,
+    { templateCode: string; effectiveFrom: string | null; isPrimary: boolean }
+  >();
+
+  if (productCodes.length) {
+    const { data: assignments, error: assignmentError } = await admin
+      .from("product_report_templates")
+      .select("product_code, template_code, is_primary, effective_from")
+      .in("product_code", productCodes);
+
+    if (assignmentError) {
+      return NextResponse.json({ error: assignmentError.message }, { status: 500 });
+    }
+
+    (assignments ?? []).forEach((row) => {
+      const current = assignmentMap.get(row.product_code);
+      const nextDate = row.effective_from ?? "";
+      if (!current) {
+        assignmentMap.set(row.product_code, {
+          templateCode: row.template_code,
+          effectiveFrom: row.effective_from ?? null,
+          isPrimary: row.is_primary ?? false,
+        });
+        return;
+      }
+
+      const currentDate = current.effectiveFrom ?? "";
+      if (nextDate > currentDate) {
+        assignmentMap.set(row.product_code, {
+          templateCode: row.template_code,
+          effectiveFrom: row.effective_from ?? null,
+          isPrimary: row.is_primary ?? false,
+        });
+        return;
+      }
+
+      if (nextDate === currentDate && row.is_primary && !current.isPrimary) {
+        assignmentMap.set(row.product_code, {
+          templateCode: row.template_code,
+          effectiveFrom: row.effective_from ?? null,
+          isPrimary: true,
+        });
+      }
+    });
+  }
+
   const products = (data ?? []).map((product) => {
     const translation = (product.product_translations ?? []).find(
       (item) => item.lang === DEFAULT_LANG
     );
+    const assignment = assignmentMap.get(product.product_code);
 
     return {
       code: product.product_code,
       name: translation?.product_name ?? "",
       description: product.description ?? "",
       brandId: product.brand_id,
-      templateCode: product.report_template_code ?? null,
+      templateCode:
+        assignment?.templateCode ?? product.report_template_code ?? null,
       status: product.active ? "Aktif" : "Pasif",
       imagePath: product.image_path ?? null,
     };

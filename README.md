@@ -67,6 +67,21 @@ ADMIN_EMAILS=admin@firma.com,another@firma.com
 - Tema tercihi tarayıcı localStorage içinde saklanır.
 - Tailwind v4 varsayılanı `media` olduğu için `dark:` sınıflarının butonla çalışması adına `app/globals.css` içine class-based dark variant eklendi. Bu sayede `html.dark` sınıfı ile tema değişir.
 
+## Rapor Şablonları (Sabit Şablon Düzenleme)
+
+- Sabit şablonlar `fixed_template_key` ile seçilir ve düzenlenebilir içerik `fixed_template_data` alanında saklanır.
+- Admin panelinde “Sabit Şablon” sekmesinden düzenlenir:
+  - Test tablosu başlıkları ve satırları ekle/sil.
+  - Satırları sürükle-bırak ile yeniden sırala.
+  - Satır bazında N/K togglesi ile Normal/Kalın yazı stili seç.
+  - Uygunluk testleri satırlarında da ekle/sil, sürükle-bırak ve Normal/Kalın seçimi bulunur.
+  - İmza alanları (isim + görsel) düzenlenir ve görseller `templates` storage bucket’ına yüklenir.
+- Ön izleme “Sabit Şablon Önizleme” kartında HTML olarak gösterilir.
+- Çıktı akışı iki seçeneklidir:
+  - HTML tabanlı yazdırma (tarayıcı Print/PDF)
+  - Doğrudan PDF üretimi (html2pdf.js)
+- Değişiklikler kaydedildiğinde sabit şablon verisi DB’de kalıcıdır ve seri rapor çıktılarında kullanılır.
+
 ## UI Standartları (tüm yeni sayfalarda korunmalı)
 
 - Arama ve sıralama (A-Z / Z-A veya sütun bazlı sort) varsayılan olarak sunulmalı.

@@ -2,17 +2,74 @@ import { createSupabaseBrowserClient } from "@/services/supabase/client";
 
 export type ReportTemplateStatus = "Aktif" | "Pasif";
 
+export type ReportTemplateLocale = "tr" | "en" | "de";
+
+export type FixedTemplateRow = string[];
+
+export type FixedTemplateRowWeight = "normal" | "bold";
+
+export type FixedTemplateData = {
+    title: string;
+    subtitle: string;
+    serialLabel: string;
+    productLabel: string;
+    dateLabel: string;
+    rightInfo: {
+        line1Left: string;
+        line1Right: string;
+        line2Left: string;
+        line2Right: string;
+        line3Left: string;
+        line3Right: string;
+    };
+    testTable: {
+        headers: string[];
+        rows: FixedTemplateRow[];
+    };
+    testTableRowWeights?: FixedTemplateRowWeight[];
+    conformityTitle: string;
+    conformityRows: {
+        text: string;
+        subtext?: string;
+        result: string;
+    }[];
+    conformityRowWeights?: FixedTemplateRowWeight[];
+    signatures: {
+        leftTitle: string;
+        leftSubtitle: string;
+        leftName: string;
+        leftImageUrl: string;
+        rightTitle: string;
+        rightSubtitle: string;
+        rightName: string;
+        rightImageUrl: string;
+    };
+};
+
+export type ReportTemplateSectionContent = {
+    title?: string;
+    body?: string;
+    result?: string;
+};
+
+export type ReportTemplateTranslations = Partial<
+    Record<ReportTemplateLocale, ReportTemplateSectionContent>
+>;
+
 export type ReportTemplate = {
     id: string;
     code: string;
     name: string;
     description: string;
+    fixedTemplateKey: string | null;
+    fixedTemplateData?: FixedTemplateData | null;
     status: ReportTemplateStatus;
     brandIds: string[];
     productCodes: string[];
     productEffectiveFrom: string | null;
     primaryBrandId: string | null;
     primaryProductCode: string | null;
+    translations?: ReportTemplateTranslations;
 };
 
 export type ReportTemplateOption = {
@@ -27,12 +84,15 @@ export type ReportTemplatePayload = {
     code: string;
     name: string;
     description: string;
+    fixedTemplateKey?: string | null;
+    fixedTemplateData?: FixedTemplateData | null;
     status: ReportTemplateStatus;
     brandIds: string[];
     productCodes: string[];
     productEffectiveFrom?: string | null;
     primaryBrandId: string | null;
     primaryProductCode: string | null;
+    translations?: ReportTemplateTranslations;
 };
 
 async function handleResponse(response: Response) {

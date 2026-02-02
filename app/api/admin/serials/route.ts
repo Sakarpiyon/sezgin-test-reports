@@ -78,6 +78,7 @@ export async function GET(request: Request) {
   const startNumber = searchParams.get("startNumber");
   const endNumber = searchParams.get("endNumber");
   const lang = searchParams.get("lang") ?? "tr";
+  const status = searchParams.get("status") ?? "active";
 
   const admin = createSupabaseAdminClient();
   const [hasSerialNumber, hasSerialPrefix] = await Promise.all([
@@ -94,6 +95,11 @@ export async function GET(request: Request) {
     "report_template_code",
     "manual_override",
     "override_note",
+    "active",
+    "created_by",
+    "updated_by",
+    "deactivated_at",
+    "deactivated_by",
     "created_at",
     "updated_at",
     "products:product_code ( product_translations ( product_name, lang ) )",
@@ -133,6 +139,9 @@ export async function GET(request: Request) {
   if (hasSerialNumber && endNumber) {
     query = query.lte("serial_number", Number(endNumber));
   }
+  if (status !== "all") {
+    query = query.eq("active", status === "active");
+  }
   if (lang) {
     query = query.eq("products.product_translations.lang", lang);
   }
@@ -156,6 +165,11 @@ export async function GET(request: Request) {
       reportTemplateCode: row.report_template_code ?? null,
       manualOverride: row.manual_override ?? false,
       overrideNote: row.override_note ?? null,
+      isActive: row.active ?? true,
+      createdBy: row.created_by ?? null,
+      updatedBy: row.updated_by ?? null,
+      deactivatedBy: row.deactivated_by ?? null,
+      deactivatedAt: row.deactivated_at ?? null,
       createdAt: row.created_at ?? null,
       updatedAt: row.updated_at ?? null,
     };
@@ -315,11 +329,13 @@ export async function PATCH(request: Request) {
   const productCode =
     typeof body?.productCode === "string" ? body.productCode : undefined;
   const admin = createSupabaseAdminClient();
-  const hasEffectiveFrom = await hasColumn(
-    admin,
-    "product_report_templates",
-    "effective_from"
-  );
+  const [hasEffectiveFrom, hasActive, hasDeactivatedAt, hasDeactivatedBy] =
+    await Promise.all([
+      hasColumn(admin, "product_report_templates", "effective_from"),
+      hasColumn(admin, "production_items", "active"),
+      hasColumn(admin, "production_items", "deactivated_at"),
+      hasColumn(admin, "production_items", "deactivated_by"),
+    ]);
 
   const resolveTemplateCode = async (product: string, date: string) => {
     if (hasEffectiveFrom) {
@@ -351,6 +367,16 @@ export async function PATCH(request: Request) {
     updated_by: guard.userId,
     updated_at: new Date().toISOString(),
   };
+  if (typeof body?.isActive === "boolean") {
+    updates.active = body.isActive;
+    if (body.isActive) {
+      updates.deactivated_at = null;
+      updates.deactivated_by = null;
+    } else {
+      updates.deactivated_at = new Date().toISOString();
+      updates.deactivated_by = guard.userId;
+    }
+  }
   if (productionDate) updates.production_date = productionDate;
   if (productCode) updates.product_code = productCode;
 

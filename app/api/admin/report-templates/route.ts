@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("report_templates")
-      .select("id, template_code, active, name, description")
+      .select("id, template_code, active, name, description, fixed_template_key, fixed_template_data")
     .order("template_code", { ascending: true });
 
   if (error) {
@@ -55,7 +55,7 @@ export async function GET(request: Request) {
 
     const templateCodes = (data ?? []).map((template) => template.template_code);
 
-    const [brandAssignments, productAssignments] = await Promise.all([
+    const [brandAssignments, productAssignments, templateTranslations] = await Promise.all([
         templateCodes.length
             ? admin
                 .from("brand_report_templates")
@@ -68,12 +68,19 @@ export async function GET(request: Request) {
                 .select("template_code, product_code, is_primary, effective_from")
                 .in("template_code", templateCodes)
             : Promise.resolve({ data: [], error: null }),
+        templateCodes.length
+            ? admin
+                .from("report_template_translations")
+                .select("template_code, lang, rich_text")
+                .in("template_code", templateCodes)
+            : Promise.resolve({ data: [], error: null }),
     ]);
 
-    if (brandAssignments.error || productAssignments.error) {
+    if (brandAssignments.error || productAssignments.error || templateTranslations.error) {
         const message =
             brandAssignments.error?.message ??
             productAssignments.error?.message ??
+            templateTranslations.error?.message ??
             "Beklenmeyen hata";
         return NextResponse.json({ error: message }, { status: 500 });
     }
@@ -132,6 +139,36 @@ export async function GET(request: Request) {
         productMap.set(templateCode, current);
     }
 
+    const parseTranslation = (value: string | null) => {
+        if (!value) return { title: "", body: "", result: "" };
+        try {
+            const parsed = JSON.parse(value) as {
+                title?: string;
+                body?: string;
+                result?: string;
+            };
+            if (parsed && (parsed.title !== undefined || parsed.body !== undefined || parsed.result !== undefined)) {
+                return {
+                    title: parsed.title ?? "",
+                    body: parsed.body ?? "",
+                    result: parsed.result ?? "",
+                };
+            }
+        } catch {
+            // ignore JSON parse errors
+        }
+        return { title: "", body: value, result: "" };
+    };
+
+    const translationMap = new Map<string, Record<string, { title: string; body: string; result: string }>>();
+    for (const row of templateTranslations.data ?? []) {
+        const current = translationMap.get(row.template_code) ?? {};
+        if (row.lang) {
+            current[row.lang] = parseTranslation(row.rich_text ?? "");
+        }
+        translationMap.set(row.template_code, current);
+    }
+
     const templates = (data ?? []).map((template) => {
         const brandInfo = brandMap.get(template.template_code) ?? {
             ids: [],
@@ -147,12 +184,15 @@ export async function GET(request: Request) {
             code: template.template_code,
             name: template.name ?? template.template_code,
             description: template.description ?? "",
+            fixedTemplateKey: template.fixed_template_key ?? null,
+            fixedTemplateData: template.fixed_template_data ?? null,
             status: template.active ? "Aktif" : "Pasif",
             brandIds: brandInfo.ids,
             productCodes: productInfo.codes,
             primaryBrandId: brandInfo.primaryId,
             primaryProductCode: productInfo.primaryCode,
           productEffectiveFrom: productInfo.effectiveFrom,
+            translations: translationMap.get(template.template_code) ?? {},
         };
     });
 
@@ -168,6 +208,11 @@ export async function POST(request: Request) {
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     const description =
         typeof body?.description === "string" ? body.description.trim() : "";
+    const fixedTemplateKey =
+        typeof body?.fixedTemplateKey === "string"
+            ? body.fixedTemplateKey.trim()
+            : null;
+    const fixedTemplateData = body?.fixedTemplateData ?? null;
     const status = body?.status === "Pasif" ? "Pasif" : "Aktif";
 
     const brandIds = Array.isArray(body?.brandIds)
@@ -188,6 +233,9 @@ export async function POST(request: Request) {
         typeof body?.primaryBrandId === "string" ? body.primaryBrandId : null;
     const primaryProductCode =
         typeof body?.primaryProductCode === "string" ? body.primaryProductCode : null;
+    const translations = typeof body?.translations === "object" && body?.translations
+        ? body.translations
+        : {};
 
     if (!code) {
         return NextResponse.json({ error: "Şablon kodu zorunlu" }, { status: 400 });
@@ -199,6 +247,8 @@ export async function POST(request: Request) {
         active: status === "Aktif",
         name: name || code,
         description,
+        fixed_template_key: fixedTemplateKey || null,
+        fixed_template_data: fixedTemplateData,
     });
 
     if (error) {
@@ -248,6 +298,28 @@ export async function POST(request: Request) {
         if (productError) {
             return NextResponse.json({ error: productError.message }, { status: 500 });
         }
+    }
+
+    const translationRows = ["tr", "en", "de"].map((lang) => {
+        const rawTranslation = translations?.[lang];
+        const richText =
+            typeof rawTranslation === "string"
+                ? rawTranslation
+                : rawTranslation && typeof rawTranslation === "object"
+                    ? JSON.stringify(rawTranslation)
+                    : "";
+        return {
+            template_code: code,
+            lang,
+            template_name: name || code,
+            rich_text: richText,
+        };
+    });
+    const { error: translationError } = await admin
+        .from("report_template_translations")
+        .upsert(translationRows, { onConflict: "template_code,lang" });
+    if (translationError) {
+        return NextResponse.json({ error: translationError.message }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true });

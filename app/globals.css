@@ -1,3 +1,19 @@
+/* Tiptap table styling */
+.tiptap table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tiptap td,
+.tiptap th {
+  border: 1px solid #e5e7eb;
+  padding: 6px;
+}
+
+.dark .tiptap td,
+.dark .tiptap th {
+  border-color: #3f3f46;
+}
 @import "tailwindcss";
 @source "../**/*.{ts,tsx,js,jsx,mdx}";
 

@@ -140,17 +140,12 @@ export async function DELETE(
   const admin = createSupabaseAdminClient();
   const { error } = await admin
     .from("products")
-    .delete()
+    .update({ active: false })
     .eq("product_code", effectiveProductCode);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  await admin
-    .from("product_translations")
-    .delete()
-    .eq("product_code", effectiveProductCode);
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, softDeleted: true });
 }

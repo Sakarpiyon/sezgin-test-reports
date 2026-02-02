@@ -128,9 +128,9 @@ export async function deleteProduct(productCode: string) {
   }
   const authHeaders = await getAuthHeaders();
   const response = await fetch(`/api/admin/products/${productCode}` , {
-    method: "DELETE",
+    method: "PATCH",
     headers: { "Content-Type": "application/json", ...authHeaders },
-    body: JSON.stringify({ productCode }),
+    body: JSON.stringify({ productCode, status: "Pasif" }),
   });
   return handleResponse(response);
 }

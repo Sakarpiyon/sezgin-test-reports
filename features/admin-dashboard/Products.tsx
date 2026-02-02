@@ -68,11 +68,16 @@ export function Products() {
     );
     const [search, setSearch] = useState("");
     const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-    const [statusFilter, setStatusFilter] = useState<"all" | ProductStatus>(
-        "all"
+    const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">(
+        "active"
     );
     const [brandFilter, setBrandFilter] = useState("all");
-    const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+    const [confirmAction, setConfirmAction] = useState<{
+        product: Product;
+        action: "deactivate" | "activate" | "delete";
+    } | null>(null);
+    const [confirmError, setConfirmError] = useState<string | null>(null);
+    const [isConfirming, setIsConfirming] = useState(false);
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [imageError, setImageError] = useState<string | null>(null);
@@ -347,31 +352,23 @@ export function Products() {
     }
   };
 
-  const handleDelete = (product: Product) => {
-        setDeleteTarget(product);
-    };
-
-    const confirmDelete = async () => {
-        if (!deleteTarget) return;
+    const handleConfirmAction = async () => {
+        if (!confirmAction) return;
         try {
-            await deleteProduct(deleteTarget.code);
+            setIsConfirming(true);
+            const nextStatus = confirmAction.action === "activate" ? "Aktif" : "Pasif";
+            await updateProduct(confirmAction.product.code, { status: nextStatus });
             await reloadProducts();
-            setDeleteTarget(null);
+            setConfirmAction(null);
+            setConfirmError(null);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Silme başarısız");
-    }
-  };
-
-    const toggleStatus = async (product: Product) => {
-        try {
-            await updateProduct(product.code, {
-                status: product.status === "Aktif" ? "Pasif" : "Aktif",
-            });
-            await reloadProducts();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Durum güncellenemedi");
+            const message = err instanceof Error ? err.message : "İşlem başarısız";
+            setConfirmError(message);
+            setError(message);
+        } finally {
+            setIsConfirming(false);
         }
-  };
+    };
 
     const templateLabel = (code?: string | null) =>
         code
@@ -381,11 +378,14 @@ export function Products() {
   const brandLabel = (id: string) =>
     brands.find((brand) => brand.id === id)?.name ?? id;
 
-    const visibleProducts = useMemo(() => {
+    const filteredProducts = useMemo(() => {
         const query = search.trim().toLowerCase();
         return products
             .filter((product) => {
-                if (statusFilter !== "all" && product.status !== statusFilter) {
+                if (
+                    statusFilter !== "all" &&
+                    product.status !== (statusFilter === "active" ? "Aktif" : "Pasif")
+                ) {
                     return false;
                 }
                 if (brandFilter !== "all" && product.brandId !== brandFilter) {
@@ -417,8 +417,24 @@ export function Products() {
         templateLabel,
     ]);
 
+    const [pageSize, setPageSize] = useState(25);
+    const [currentPage, setCurrentPage] = useState(1);
+    const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
+    const visibleProducts = useMemo(() => {
+        const start = (currentPage - 1) * pageSize;
+        return filteredProducts.slice(start, start + pageSize);
+    }, [filteredProducts, currentPage, pageSize]);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [search, statusFilter, brandFilter, sortDirection, pageSize, products]);
+
+    useEffect(() => {
+        setCurrentPage((prev) => Math.min(prev, totalPages));
+    }, [totalPages]);
+
     const handleExportProducts = () => {
-        const rows = visibleProducts.map((product) => ({
+        const rows = filteredProducts.map((product) => ({
             "Ürün Kodu": product.code,
             "Ürün Adı": product.name,
             "Açıklama": product.description || "",
@@ -499,18 +515,18 @@ export function Products() {
                   </div>
                   <div className="space-y-1">
                       <label className="text-xs font-semibold uppercase text-zinc-500 dark:text-zinc-400">
-                          Durum
+                          Kayıt Durumu
                       </label>
                       <select
                           value={statusFilter}
                           onChange={(event) =>
-                              setStatusFilter(event.target.value as "all" | ProductStatus)
+                              setStatusFilter(event.target.value as "all" | "active" | "inactive")
                           }
                           className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                       >
-                          <option value="all">Tümü</option>
-                          <option value="Aktif">Aktif</option>
-                          <option value="Pasif">Pasif</option>
+                          <option value="all">Tüm Kayıtlar</option>
+                          <option value="active">Aktif Kayıtlar</option>
+                          <option value="inactive">Pasif Kayıtlar</option>
                       </select>
                   </div>
                   <div className="space-y-1">
@@ -532,6 +548,44 @@ export function Products() {
           </div>
 
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex flex-col gap-3 border-b border-zinc-200 px-4 py-3 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-300 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-2">
+                      <span>Satır:</span>
+                      <select
+                          value={pageSize}
+                          onChange={(event) => setPageSize(Number(event.target.value))}
+                          className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      >
+                          {[25, 50, 100, 250].map((size) => (
+                              <option key={size} value={size}>
+                                  {size}
+                              </option>
+                          ))}
+                      </select>
+                      <span className="text-zinc-500 dark:text-zinc-400">Toplam {filteredProducts.length}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                      <span>
+                          Sayfa {currentPage} / {totalPages}
+                      </span>
+                      <button
+                          type="button"
+                          onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                          disabled={currentPage === 1}
+                          className="rounded-md border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200"
+                      >
+                          Önceki
+                      </button>
+                      <button
+                          type="button"
+                          onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                          disabled={currentPage === totalPages}
+                          className="rounded-md border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200"
+                      >
+                          Sonraki
+                      </button>
+                  </div>
+              </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
             <thead className="bg-zinc-50 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
@@ -541,8 +595,7 @@ export function Products() {
                 <th className="px-4 py-3">Ürün Adı</th>
                 <th className="px-4 py-3">Açıklama</th>
                 <th className="px-4 py-3">Marka</th>
-                <th className="px-4 py-3">Test Rapor Şablonu</th>
-                <th className="px-4 py-3">Durum</th>
+                              <th className="px-4 py-3">Test Rapor Şablonu</th>
                 <th className="px-4 py-3">İşlemler</th>
               </tr>
             </thead>
@@ -599,19 +652,7 @@ export function Products() {
                           <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
                             {templateLabel(product.templateCode)}
                           </td>
-                          <td className="px-4 py-3">
-                              <button
-                                  type="button"
-                                  onClick={() => toggleStatus(product)}
-                                  className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${product.status === "Aktif"
-                                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200"
-                                          : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
-                                      }`}
-                              >
-                                  {product.status}
-                              </button>
-                          </td>
-                          <td className="px-4 py-3">
+                                          <td className="px-4 py-3">
                               <div className="flex flex-wrap gap-2">
                                   <button
                                       type="button"
@@ -634,30 +675,85 @@ export function Products() {
                                           <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
                                       </svg>
                                   </button>
-                                  <button
-                                      type="button"
-                                      onClick={() => handleDelete(product)}
-                                      title="Sil"
-                                      aria-label="Sil"
-                                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-900/30"
-                                  >
-                                      <svg
-                                          aria-hidden="true"
-                                          className="h-3.5 w-3.5"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          strokeWidth="2"
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                      >
-                                          <path d="M3 6h18" />
-                                          <path d="M8 6V4h8v2" />
-                                          <path d="M19 6l-1 14H6L5 6" />
-                                          <path d="M10 11v6" />
-                                          <path d="M14 11v6" />
-                                      </svg>
-                                  </button>
+                                                  {product.status === "Aktif" ? (
+                                                      <>
+                                                          <button
+                                                              type="button"
+                                                              onClick={() => {
+                                                                  setConfirmError(null);
+                                                                  setConfirmAction({ product, action: "deactivate" });
+                                                              }}
+                                                              title="Pasife Al"
+                                                              aria-label="Pasife Al"
+                                                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50 dark:border-amber-900/60 dark:text-amber-200 dark:hover:bg-amber-900/30"
+                                                          >
+                                                              <svg
+                                                                  aria-hidden="true"
+                                                                  className="h-3.5 w-3.5"
+                                                                  viewBox="0 0 24 24"
+                                                                  fill="none"
+                                                                  stroke="currentColor"
+                                                                  strokeWidth="2"
+                                                                  strokeLinecap="round"
+                                                                  strokeLinejoin="round"
+                                                              >
+                                                                  <rect x="6" y="4" width="4" height="16" />
+                                                                  <rect x="14" y="4" width="4" height="16" />
+                                                              </svg>
+                                                          </button>
+                                                          <button
+                                                              type="button"
+                                                              onClick={() => {
+                                                                  setConfirmError(null);
+                                                                  setConfirmAction({ product, action: "delete" });
+                                                              }}
+                                                              title="Sil"
+                                                              aria-label="Sil"
+                                                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-900/30"
+                                                          >
+                                                              <svg
+                                                                  aria-hidden="true"
+                                                                  className="h-3.5 w-3.5"
+                                                                  viewBox="0 0 24 24"
+                                                                  fill="none"
+                                                                  stroke="currentColor"
+                                                                  strokeWidth="2"
+                                                                  strokeLinecap="round"
+                                                                  strokeLinejoin="round"
+                                                              >
+                                                                  <path d="M3 6h18" />
+                                                                  <path d="M8 6V4h8v2" />
+                                                                  <path d="M19 6l-1 14H6L5 6" />
+                                                                  <path d="M10 11v6" />
+                                                                  <path d="M14 11v6" />
+                                                              </svg>
+                                                          </button>
+                                                      </>
+                                                  ) : (
+                                                      <button
+                                                          type="button"
+                                                          onClick={() => {
+                                                              setConfirmError(null);
+                                                              setConfirmAction({ product, action: "activate" });
+                                                          }}
+                                                          title="Aktife Al"
+                                                          aria-label="Aktife Al"
+                                                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/60 dark:text-emerald-200 dark:hover:bg-emerald-900/30"
+                                                      >
+                                                          <svg
+                                                              aria-hidden="true"
+                                                              className="h-3.5 w-3.5"
+                                                              viewBox="0 0 24 24"
+                                                              fill="none"
+                                                              stroke="currentColor"
+                                                              strokeWidth="2"
+                                                              strokeLinecap="round"
+                                                              strokeLinejoin="round"
+                                                          >
+                                                              <polygon points="5 3 19 12 5 21 5 3" />
+                                                          </svg>
+                                                      </button>
+                                                  )}
                               </div>
                           </td>
                       </tr>
@@ -669,7 +765,7 @@ export function Products() {
         </div>
       </div>
 
-      {isOpen && (
+          {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
             <div className="flex items-start justify-between">
@@ -882,40 +978,52 @@ export function Products() {
               </div>
           )}
 
-          {deleteTarget && (
+          {confirmAction && (
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
                   <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
                       <div className="flex items-start justify-between">
                           <div>
-                              <h2 className="text-lg font-semibold">Ürün Sil</h2>
+                              <h2 className="text-lg font-semibold">
+                                  {confirmAction.action === "activate"
+                                      ? "Ürünü aktife al"
+                                      : confirmAction.action === "delete"
+                                          ? "Ürünü sil"
+                                          : "Ürünü pasife al"}
+                              </h2>
                               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                                  {deleteTarget.name || deleteTarget.code} ürününü silmek istiyor
-                                  musunuz?
+                                  {confirmAction.product.name || confirmAction.product.code} ürünü için işlem uygulanacak. {confirmAction.action === "activate"
+                                      ? "Ürün aktife alınacaktır."
+                                      : "Ürün pasife alınacaktır."}
                               </p>
                           </div>
                           <button
                               type="button"
-                              onClick={() => setDeleteTarget(null)}
+                              onClick={() => setConfirmAction(null)}
                               className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                           >
                               ✕
                           </button>
                       </div>
-
+                      {confirmError && (
+                          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-200">
+                              {confirmError}
+                          </div>
+                      )}
                       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                           <button
                               type="button"
-                              onClick={() => setDeleteTarget(null)}
+                              onClick={() => setConfirmAction(null)}
                               className="rounded-lg border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                           >
                               Vazgeç
                           </button>
                           <button
                               type="button"
-                              onClick={confirmDelete}
-                              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
+                              onClick={handleConfirmAction}
+                              disabled={isConfirming}
+                              className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
                           >
-                              Sil
+                              {isConfirming ? "İşleniyor..." : "Onayla"}
                           </button>
                       </div>
                   </div>

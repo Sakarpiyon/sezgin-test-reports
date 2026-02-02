@@ -27,7 +27,7 @@ const items: SidebarItem[] = [
   { id: "brands", label: "Marka Yönetimi" },
   { id: "products", label: "Ürün Yönetimi" },
   { id: "report-templates", label: "Şablon Yönetimi" },
-  { id: "serials", label: "Test Raporları Yönetimi" },
+  { id: "serials", label: "Test Raporu Üretimi" },
   { id: "statistics", label: "İstatistik Raporları" },
   { id: "logs", label: "Log Yönetimi" },
   { id: "help", label: "Yardım" },

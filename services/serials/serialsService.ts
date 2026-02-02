@@ -10,6 +10,11 @@ export type SerialRecord = {
   reportTemplateCode: string | null;
   manualOverride: boolean;
   overrideNote: string | null;
+  isActive: boolean;
+  createdBy: string | null;
+  updatedBy: string | null;
+  deactivatedBy: string | null;
+  deactivatedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 };
@@ -22,6 +27,7 @@ export type SerialFilters = {
   prefix?: string;
   startNumber?: number | null;
   endNumber?: number | null;
+  status?: "all" | "active" | "inactive";
   lang?: string;
 };
 
@@ -75,6 +81,7 @@ export async function getSerials(filters: SerialFilters = {}) {
   if (filters.prefix) params.set("prefix", filters.prefix);
   if (filters.startNumber != null) params.set("startNumber", `${filters.startNumber}`);
   if (filters.endNumber != null) params.set("endNumber", `${filters.endNumber}`);
+  if (filters.status) params.set("status", filters.status);
   if (filters.lang) params.set("lang", filters.lang);
 
   const response = await fetch(`/api/admin/serials?${params.toString()}`, {
@@ -120,7 +127,7 @@ export async function createSerialBatch(payload: SerialBatchPayload) {
 
 export async function updateSerial(
   serialNo: string,
-  payload: { productionDate?: string; productCode?: string }
+  payload: { productionDate?: string; productCode?: string; isActive?: boolean }
 ) {
   if (!serialNo) {
     throw new Error("Geçersiz seri numarası");

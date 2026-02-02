@@ -61,6 +61,11 @@ export async function PATCH(
   const name = typeof body?.name === "string" ? body.name.trim() : undefined;
   const description =
     typeof body?.description === "string" ? body.description.trim() : undefined;
+  const fixedTemplateKey =
+    typeof body?.fixedTemplateKey === "string"
+      ? body.fixedTemplateKey.trim()
+      : null;
+  const fixedTemplateData = body?.fixedTemplateData ?? null;
   const status = body?.status === "Pasif" ? "Pasif" : "Aktif";
 
   const brandIds = Array.isArray(body?.brandIds)
@@ -81,6 +86,9 @@ export async function PATCH(
     typeof body?.primaryBrandId === "string" ? body.primaryBrandId : null;
   const primaryProductCode =
     typeof body?.primaryProductCode === "string" ? body.primaryProductCode : null;
+  const translations = typeof body?.translations === "object" && body?.translations
+    ? body.translations
+    : {};
 
   const admin = createSupabaseAdminClient();
 
@@ -89,6 +97,8 @@ export async function PATCH(
     .update({
       name,
       description,
+      fixed_template_key: fixedTemplateKey || null,
+      fixed_template_data: fixedTemplateData,
       active: status === "Aktif",
     })
     .eq("template_code", templateCode);
@@ -182,6 +192,28 @@ export async function PATCH(
     if (productError) {
       return NextResponse.json({ error: productError.message }, { status: 500 });
     }
+  }
+
+  const translationRows = ["tr", "en", "de"].map((lang) => {
+    const rawTranslation = translations?.[lang];
+    const richText =
+      typeof rawTranslation === "string"
+        ? rawTranslation
+        : rawTranslation && typeof rawTranslation === "object"
+          ? JSON.stringify(rawTranslation)
+          : "";
+    return {
+      template_code: templateCode,
+      lang,
+      template_name: name ?? templateCode,
+      rich_text: richText,
+    };
+  });
+  const { error: translationError } = await admin
+    .from("report_template_translations")
+    .upsert(translationRows, { onConflict: "template_code,lang" });
+  if (translationError) {
+    return NextResponse.json({ error: translationError.message }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });
