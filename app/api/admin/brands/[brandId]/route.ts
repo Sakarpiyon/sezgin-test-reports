@@ -8,6 +8,9 @@ type BrandUpdatePayload = {
   status?: "Aktif" | "Pasif";
   logoPath?: string | null;
   isDefault?: boolean;
+  brandSerialRules?: {
+    format?: string;
+  } | null;
   brandId?: string | null;
 };
 
@@ -75,6 +78,9 @@ export async function PATCH(
   if (body.status !== undefined) updates.status = body.status;
   if (body.logoPath !== undefined) updates.logo_path = body.logoPath;
   if (body.isDefault !== undefined) updates.default = body.isDefault;
+  if (body.brandSerialRules !== undefined) {
+    updates.brand_serial_rules = body.brandSerialRules;
+  }
 
   if (!Object.keys(updates).length) {
     return NextResponse.json({ ok: true });

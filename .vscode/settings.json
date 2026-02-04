@@ -4,6 +4,7 @@
         "git remote": true,
         "git add": true,
         "git commit": true,
-        "npm install": true
+        "npm install": true,
+        "git -C C:\\src\\sezgin-test-reports": true
     }
 }

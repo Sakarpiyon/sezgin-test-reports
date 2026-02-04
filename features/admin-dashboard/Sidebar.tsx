@@ -18,6 +18,7 @@ export type AdminSection =
   | "logs"
   | "report-templates"
   | "statistics"
+  | "settings"
   | "help"
   | "about";
 
@@ -30,6 +31,7 @@ const items: SidebarItem[] = [
   { id: "serials", label: "Test Raporu Üretimi" },
   { id: "statistics", label: "İstatistik Raporları" },
   { id: "logs", label: "Log Yönetimi" },
+  { id: "settings", label: "Ayarlar" },
   { id: "help", label: "Yardım" },
   { id: "about", label: "Uygulama Hakkında" },
 ];

@@ -67,6 +67,44 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.brand_report_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_report_templates ENABLE ROW LEVEL SECURITY;
 
+-- public_query_logs (görüntüleme kayıtları)
+CREATE TABLE IF NOT EXISTS public.public_query_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  serial text NOT NULL,
+  locale text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- public_query_failed_logs (başarısız sorgu kayıtları)
+CREATE TABLE IF NOT EXISTS public.public_query_failed_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  serial text NOT NULL,
+  locale text NOT NULL,
+  reason text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.public_query_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.public_query_failed_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX IF NOT EXISTS public_query_logs_created_at_idx
+  ON public.public_query_logs (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS public_query_logs_serial_idx
+  ON public.public_query_logs (serial);
+
+CREATE INDEX IF NOT EXISTS public_query_logs_locale_idx
+  ON public.public_query_logs (locale);
+
+CREATE INDEX IF NOT EXISTS public_query_failed_logs_created_at_idx
+  ON public.public_query_failed_logs (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS public_query_failed_logs_serial_idx
+  ON public.public_query_failed_logs (serial);
+
+CREATE INDEX IF NOT EXISTS public_query_failed_logs_locale_idx
+  ON public.public_query_failed_logs (locale);
+
 -- report_templates (meta bilgiler)
 ALTER TABLE public.report_templates
   ADD COLUMN IF NOT EXISTS name text,
@@ -79,17 +117,73 @@ ALTER TABLE public.audit_logs
   ADD COLUMN IF NOT EXISTS changes jsonb,
   ADD COLUMN IF NOT EXISTS actor_id uuid;
 
+-- audit_logs (user_profiles tetikleyicisi - NEW.id yerine user_id kullan)
+CREATE OR REPLACE FUNCTION public.audit_log_trigger()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  record_id text;
+BEGIN
+  record_id := COALESCE(
+    to_jsonb(NEW)->>"id",
+    to_jsonb(NEW)->>"user_id",
+    to_jsonb(OLD)->>"id",
+    to_jsonb(OLD)->>"user_id"
+  );
+
+  INSERT INTO public.audit_logs (
+    user_id,
+    action,
+    table_name,
+    record_id,
+    old_data,
+    new_data,
+    changes,
+    actor_id
+  )
+  VALUES (
+    auth.uid(),
+    TG_OP,
+    TG_TABLE_NAME,
+    record_id,
+    to_jsonb(OLD),
+    to_jsonb(NEW),
+    NULL,
+    auth.uid()
+  );
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+DROP TRIGGER IF EXISTS user_profiles_audit_trigger ON public.user_profiles;
+CREATE TRIGGER user_profiles_audit_trigger
+AFTER INSERT OR UPDATE OR DELETE ON public.user_profiles
+FOR EACH ROW EXECUTE FUNCTION public.audit_log_trigger();
+
 -- production_items (seri yönetimi alanları)
 ALTER TABLE public.production_items
   ADD COLUMN IF NOT EXISTS id uuid DEFAULT gen_random_uuid(),
   ADD COLUMN IF NOT EXISTS serial_prefix text,
   ADD COLUMN IF NOT EXISTS serial_number integer,
   ADD COLUMN IF NOT EXISTS report_template_code text,
+  ADD COLUMN IF NOT EXISTS brand_id uuid,
   ADD COLUMN IF NOT EXISTS manual_override boolean DEFAULT false,
   ADD COLUMN IF NOT EXISTS override_note text;
 
 CREATE UNIQUE INDEX IF NOT EXISTS production_items_id_unique
   ON public.production_items (id);
+
+CREATE INDEX IF NOT EXISTS production_items_brand_id_idx
+  ON public.production_items (brand_id);
+
+-- production_items (mevcut kayıtlar için brand_id doldur)
+UPDATE public.production_items pi
+SET brand_id = p.brand_id
+FROM public.products p
+WHERE pi.product_code = p.product_code
+  AND pi.brand_id IS NULL;
 
 ALTER TABLE public.product_report_templates
   ADD COLUMN IF NOT EXISTS effective_from date NOT NULL DEFAULT current_date;
@@ -266,6 +360,29 @@ CREATE POLICY "production_items_delete_admin"
   ON public.production_items FOR DELETE
   USING (public.is_admin());
 
+-- public_query_logs (public insert, admin read)
+DROP POLICY IF EXISTS "public_query_logs_insert_public" ON public.public_query_logs;
+DROP POLICY IF EXISTS "public_query_logs_read_admin" ON public.public_query_logs;
+
+DROP POLICY IF EXISTS "public_query_failed_logs_insert_public" ON public.public_query_failed_logs;
+DROP POLICY IF EXISTS "public_query_failed_logs_read_admin" ON public.public_query_failed_logs;
+
+CREATE POLICY "public_query_logs_insert_public"
+  ON public.public_query_logs FOR INSERT
+  WITH CHECK (true);
+
+CREATE POLICY "public_query_logs_read_admin"
+  ON public.public_query_logs FOR SELECT
+  USING (public.is_admin());
+
+CREATE POLICY "public_query_failed_logs_insert_public"
+  ON public.public_query_failed_logs FOR INSERT
+  WITH CHECK (true);
+
+CREATE POLICY "public_query_failed_logs_read_admin"
+  ON public.public_query_failed_logs FOR SELECT
+  USING (public.is_admin());
+
 -- audit_logs (sadece admin okuyabilir)
 DROP POLICY IF EXISTS "audit_logs_read_admin" ON public.audit_logs;
 
@@ -281,8 +398,12 @@ ALTER TABLE public.product_translations ENABLE ROW LEVEL SECURITY;
 
 -- products (ürün görseli ve açıklama)
 ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS description text,
   ADD COLUMN IF NOT EXISTS image_path text;
+
+CREATE INDEX IF NOT EXISTS products_created_at_idx
+  ON public.products (created_at DESC);
 
 DROP POLICY IF EXISTS "brands_read_public" ON public.brands;
 DROP POLICY IF EXISTS "products_read_public" ON public.products;

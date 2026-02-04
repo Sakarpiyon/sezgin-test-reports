@@ -1,5 +1,4 @@
 import type { Locale } from "@/i18n";
-import { logPublicSerialQuery } from "@/services/logs/publicQueryLog";
 import { createSupabaseBrowserClient } from "@/services/supabase/client";
 
 export type SerialReport = {
@@ -20,11 +19,6 @@ export async function getSerialReport(
   if (!normalized) {
     return null;
   }
-
-  void logPublicSerialQuery({
-    serial: normalized,
-    locale,
-  }).catch(() => undefined);
 
   const supabase = createSupabaseBrowserClient();
 

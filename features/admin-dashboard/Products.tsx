@@ -68,10 +68,16 @@ export function Products() {
     );
     const [search, setSearch] = useState("");
     const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+    const [sortKey, setSortKey] = useState<
+        "code" | "name" | "description" | "brand" | "template"
+    >("code");
     const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">(
         "active"
     );
     const [brandFilter, setBrandFilter] = useState("all");
+    const [templateFilter, setTemplateFilter] = useState<
+        "all" | "assigned" | "unassigned"
+    >("all");
     const [confirmAction, setConfirmAction] = useState<{
         product: Product;
         action: "deactivate" | "activate" | "delete";
@@ -391,6 +397,12 @@ export function Products() {
                 if (brandFilter !== "all" && product.brandId !== brandFilter) {
                     return false;
                 }
+                if (templateFilter === "assigned" && !product.templateCode) {
+                    return false;
+                }
+                if (templateFilter === "unassigned" && product.templateCode) {
+                    return false;
+                }
                 if (!query) return true;
                 const brand = brandLabel(product.brandId);
                 const template = templateLabel(product.templateCode ?? undefined);
@@ -401,8 +413,24 @@ export function Products() {
                 );
             })
             .sort((a, b) => {
-                const left = a.name || a.code;
-                const right = b.name || b.code;
+                const getValue = (product: Product) => {
+                    switch (sortKey) {
+                        case "code":
+                            return product.code || "";
+                        case "name":
+                            return product.name || "";
+                        case "description":
+                            return product.description || "";
+                        case "brand":
+                            return brandLabel(product.brandId) || "";
+                        case "template":
+                            return templateLabel(product.templateCode) || "";
+                        default:
+                            return product.code || "";
+                    }
+                };
+                const left = getValue(a);
+                const right = getValue(b);
                 return sortDirection === "asc"
                     ? left.localeCompare(right, "tr")
                     : right.localeCompare(left, "tr");
@@ -412,7 +440,9 @@ export function Products() {
         search,
         statusFilter,
         brandFilter,
+        templateFilter,
         sortDirection,
+        sortKey,
         brandLabel,
         templateLabel,
     ]);
@@ -427,7 +457,32 @@ export function Products() {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [search, statusFilter, brandFilter, sortDirection, pageSize, products]);
+    }, [
+        search,
+        statusFilter,
+        brandFilter,
+        templateFilter,
+        sortDirection,
+        sortKey,
+        pageSize,
+        products,
+    ]);
+
+    const handleSort = (
+        key: "code" | "name" | "description" | "brand" | "template"
+    ) => {
+        if (sortKey === key) {
+            setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+            return;
+        }
+        setSortKey(key);
+        setSortDirection("asc");
+    };
+
+    const sortIndicator = (key: typeof sortKey) => {
+        if (sortKey !== key) return "";
+        return sortDirection === "asc" ? "↑" : "↓";
+    };
 
     useEffect(() => {
         setCurrentPage((prev) => Math.min(prev, totalPages));
@@ -531,19 +586,23 @@ export function Products() {
                   </div>
                   <div className="space-y-1">
                       <label className="text-xs font-semibold uppercase text-zinc-500 dark:text-zinc-400">
-                          Sıralama
+                          Test Rapor Şablonu
                       </label>
                       <select
-                          value={sortDirection}
+                          value={templateFilter}
                           onChange={(event) =>
-                              setSortDirection(event.target.value as "asc" | "desc")
+                              setTemplateFilter(
+                                  event.target.value as "all" | "assigned" | "unassigned"
+                              )
                           }
                           className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                       >
-                          <option value="asc">A-Z</option>
-                          <option value="desc">Z-A</option>
+                          <option value="all">Tümü</option>
+                          <option value="unassigned">Boş Olanlar</option>
+                          <option value="assigned">Atanmışlar</option>
                       </select>
                   </div>
+
               </div>
           </div>
 
@@ -591,11 +650,51 @@ export function Products() {
             <thead className="bg-zinc-50 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
               <tr>
                               <th className="px-4 py-3">Görsel</th>
-                <th className="px-4 py-3">Ürün Kodu</th>
-                <th className="px-4 py-3">Ürün Adı</th>
-                <th className="px-4 py-3">Açıklama</th>
-                <th className="px-4 py-3">Marka</th>
-                              <th className="px-4 py-3">Test Rapor Şablonu</th>
+                              <th className="px-4 py-3">
+                                  <button
+                                      type="button"
+                                      onClick={() => handleSort("code")}
+                                      className="inline-flex items-center gap-2"
+                                  >
+                                      Ürün Kodu {sortIndicator("code")}
+                                  </button>
+                              </th>
+                              <th className="px-4 py-3">
+                                  <button
+                                      type="button"
+                                      onClick={() => handleSort("name")}
+                                      className="inline-flex items-center gap-2"
+                                  >
+                                      Ürün Adı {sortIndicator("name")}
+                                  </button>
+                              </th>
+                              <th className="px-4 py-3">
+                                  <button
+                                      type="button"
+                                      onClick={() => handleSort("description")}
+                                      className="inline-flex items-center gap-2"
+                                  >
+                                      Açıklama {sortIndicator("description")}
+                                  </button>
+                              </th>
+                              <th className="px-4 py-3">
+                                  <button
+                                      type="button"
+                                      onClick={() => handleSort("brand")}
+                                      className="inline-flex items-center gap-2"
+                                  >
+                                      Marka {sortIndicator("brand")}
+                                  </button>
+                              </th>
+                              <th className="px-4 py-3">
+                                  <button
+                                      type="button"
+                                      onClick={() => handleSort("template")}
+                                      className="inline-flex items-center gap-2"
+                                  >
+                                      Test Rapor Şablonu {sortIndicator("template")}
+                                  </button>
+                              </th>
                 <th className="px-4 py-3">İşlemler</th>
               </tr>
             </thead>

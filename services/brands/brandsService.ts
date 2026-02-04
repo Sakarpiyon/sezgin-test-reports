@@ -7,6 +7,9 @@ export type Brand = {
   status: "Aktif" | "Pasif";
   logoPath?: string | null;
   isDefault?: boolean;
+  brandSerialRules?: {
+    format?: string;
+  } | null;
 };
 
 export type BrandPayload = {
@@ -15,6 +18,7 @@ export type BrandPayload = {
   status: Brand["status"];
   logoPath?: string | null;
   isDefault?: boolean;
+  brandSerialRules?: Brand["brandSerialRules"];
 };
 
 const LOGO_BUCKET = "brand_logos";

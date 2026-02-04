@@ -21,6 +21,12 @@ Kurumsal test raporu yönetimi için Next.js tabanlı bir uygulama. Ziyaretçi s
 - Şablon-ürün eşleştirme: geçerlilik tarihi ile zaman bazlı atama
 - Seri yönetimi: tekli/toplu seri üretimi, çakışma kontrolü, ardışık numara önerisi
 - Seri sorgu: üretim tarihinden +3 yıl geçerlilik bilgisi
+- Marka seri kuralı: marka bazlı format (örn: ##/######) ve otomatik maskeleme
+- Marka bazlı ziyaretçi sorgu sayfası: /tr/serial-query/[brandCode]
+- Ayarlar: ziyaretçi sorguda marka seçimi görünürlüğü (all / default_only)
+- İstatistik raporları: Seri Üretim Raporu + Görüntüleme Raporu
+- Dashboard: son aramalar, son kaydedilmiş seriler, en çok aranan ürünler
+- Ziyaretçi sorgu logları: başarılı/başarısız kayıt
 
 ## Teknoloji
 
@@ -140,6 +146,43 @@ Notlar:
 - Seri aralığı filtrelerinde min/max değerler DB'den okunur.
 - Şablon ataması üretim tarihine göre en güncel effective_from kaydına göre yapılır.
 - Seri sorgu ekranı, raporun 3 yıllık geçerlilik süresini gösterir.
+
+## Ziyaretçi Sorgu (Marka Kuralları)
+
+- Marka bazlı seri formatı `brands.brand_serial_rules` içinde saklanır.
+- Ziyaretçi sorgu sayfası marka kodu ile açılabilir: `/tr/serial-query/[brandCode]`.
+- `serial_query_brand_visibility` ayarı ile marka seçimi görünürlüğü yönetilir:
+  - `default_only`: Varsayılan marka görünür, seçim alanı kapalı.
+  - `all`: Marka seçimi açık ve zorunlu.
+
+## İstatistik Raporları
+
+- Görüntüleme Raporu: başarılı/başarısız/tüm sorgu kayıtları, ürün/marka/dil filtreleri.
+- Seri Üretim Raporu: tarih, kullanıcı, ürün, marka filtreleri.
+- Dashboard kartlarından raporlar otomatik filtrelenerek açılır (son 25 kayıt).
+
+## Log ve Kayıt Takibi
+
+- Başarılı sorgular `public_query_logs` tablosuna yazılır.
+- Başarısız sorgular `public_query_failed_logs` tablosuna yazılır.
+- Dashboard “Sorgulama Sayısı” başarı/başarısız toplamlarından gelir.
+- “En Çok Aranan Ürünler” listesi sorgu logları üzerinden hesaplanır.
+
+## Yeni / Güncellenen Tablolar (DB)
+
+- public_query_logs
+  - serial (text)
+  - locale (text)
+  - created_at (timestamp)
+- public_query_failed_logs
+  - serial (text)
+  - locale (text)
+  - created_at (timestamp)
+- app_settings
+  - key (text)
+  - value (text/json)
+- brands
+  - brand_serial_rules (jsonb) -> { format: "##/######" }
 
 ## Excel Dışa Aktarma
 

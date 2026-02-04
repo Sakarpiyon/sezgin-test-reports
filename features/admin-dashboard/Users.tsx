@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import {
   createUser,
-  deleteUser,
   getUsers,
   updateUser,
   type AdminUser,
@@ -75,11 +74,18 @@ export function Users() {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [isLoading, setIsLoading] = useState(true);
-  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [passwordSuggestion, setPasswordSuggestion] = useState("");
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<
+    | {
+      user: AdminUser;
+      action: "activate" | "deactivate";
+    }
+    | null
+  >(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const isEditing = useMemo(() => editingId !== null, [editingId]);
 
@@ -187,35 +193,43 @@ export function Users() {
     }
   };
 
-  const handleDelete = async (user: AdminUser) => {
+  const requestStatusChange = (
+    user: AdminUser,
+    action: "activate" | "deactivate"
+  ) => {
     if (!isValidUserId(user.id)) {
       setError("Geçersiz kullanıcı kimliği.");
       return;
     }
-      setDeleteTarget(user);
-    };
+    setError(null);
+    setConfirmError(null);
+    setConfirmAction({ user, action });
+  };
 
-    const confirmDelete = async () => {
-      if (!deleteTarget) return;
-      try {
-        await deleteUser(deleteTarget.id);
-        await reloadUsers();
-        setDeleteTarget(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Silme başarısız");
-      }
-    };
-
-  const toggleStatus = async (user: AdminUser) => {
-    if (!isValidUserId(user.id)) {
-      setError("Geçersiz kullanıcı kimliği.");
-      return;
+  const normalizeUpdateError = (err: unknown) => {
+    const message = err instanceof Error ? err.message : "Güncelleme başarısız";
+    if (message.includes("record \"new\" has no field \"id\"")) {
+      return "Pasife alma sırasında veritabanı tetikleyicisinde id alanı bulunamadı. user_profiles tetikleyicisini kontrol edin.";
     }
+    return message;
+  };
+
+  const confirmStatusChange = async () => {
+    if (!confirmAction) return;
     try {
-      await updateUser(user.id, { active: !user.active });
+      await updateUser(confirmAction.user.id, {
+        active: confirmAction.action === "activate",
+      });
       await reloadUsers();
+      setInfoMessage(
+        confirmAction.action === "activate"
+          ? "Kullanıcı aktife alındı."
+          : "Kullanıcı pasife alındı."
+      );
+      setConfirmAction(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Güncelleme başarısız");
+      const message = normalizeUpdateError(err);
+      setConfirmError(message);
     }
   };
 
@@ -440,14 +454,13 @@ export function Users() {
                   </button>
                 </th>
                 <th className="px-4 py-3">Markalar</th>
-                <th className="px-4 py-3">Durum</th>
                 <th className="px-4 py-3">İşlemler</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isLoading ? (
                 <tr>
-                  <td className="px-4 py-6 text-sm text-zinc-500" colSpan={8}>
+                  <td className="px-4 py-6 text-sm text-zinc-500" colSpan={7}>
                     Yükleniyor...
                   </td>
                 </tr>
@@ -482,19 +495,6 @@ export function Users() {
                         : "Tüm Markalar"}
                     </td>
                     <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleStatus(user)}
-                        className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
-                          user.active
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200"
-                            : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
-                        }`}
-                      >
-                        {user.active ? "Aktif" : "Pasif"}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
@@ -517,30 +517,102 @@ export function Users() {
                               <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
                             </svg>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(user)}
-                            title="Sil"
-                            aria-label="Sil"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-900/30"
-                          >
-                            <svg
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
+                        {user.active ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => requestStatusChange(user, "deactivate")}
+                              title="Pasife Al"
+                              aria-label="Pasife Al"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50 dark:border-amber-900/60 dark:text-amber-200 dark:hover:bg-amber-900/30"
                             >
-                              <path d="M3 6h18" />
-                              <path d="M8 6V4h8v2" />
-                              <path d="M19 6l-1 14H6L5 6" />
-                              <path d="M10 11v6" />
-                              <path d="M14 11v6" />
-                            </svg>
-                          </button>
+                              <svg
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <rect x="6" y="4" width="4" height="16" />
+                                <rect x="14" y="4" width="4" height="16" />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => requestStatusChange(user, "deactivate")}
+                              title="Sil (Pasife Al)"
+                              aria-label="Sil (Pasife Al)"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-900/30"
+                            >
+                              <svg
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M3 6h18" />
+                                <path d="M8 6V4h8v2" />
+                                <path d="M19 6l-1 14H6L5 6" />
+                                <path d="M10 11v6" />
+                                <path d="M14 11v6" />
+                              </svg>
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => requestStatusChange(user, "activate")}
+                              title="Aktife Al"
+                              aria-label="Aktife Al"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/60 dark:text-emerald-200 dark:hover:bg-emerald-900/30"
+                            >
+                              <svg
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <polygon points="5 3 19 12 5 21 5 3" />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              disabled
+                              title="Silme yok (pasif)"
+                              aria-label="Silme yok (pasif)"
+                              className="inline-flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-md border border-red-200 text-red-300 opacity-50 dark:border-red-900/60 dark:text-red-900/60"
+                            >
+                              <svg
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M3 6h18" />
+                                <path d="M8 6V4h8v2" />
+                                <path d="M19 6l-1 14H6L5 6" />
+                                <path d="M10 11v6" />
+                                <path d="M14 11v6" />
+                              </svg>
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -832,45 +904,62 @@ export function Users() {
         </div>
       )}
 
-      {deleteTarget && (
+      {confirmAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900">
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-lg font-semibold">Kullanıcı Sil</h2>
+                <h2 className="text-lg font-semibold">
+                  {confirmAction.action === "activate"
+                    ? "Kullanıcı Aktife Al"
+                    : "Kullanıcı Pasife Al"}
+                </h2>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  {deleteTarget.name || deleteTarget.email} kullanıcısını silmek
-                  istiyor musunuz?
+                  {confirmAction.user.name || confirmAction.user.email} kullanıcısı
+                  {confirmAction.action === "activate"
+                    ? " tekrar giriş yapabilir hale gelir."
+                    : " pasife alınır ve giriş yapamaz."}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setDeleteTarget(null)}
+                onClick={() => setConfirmAction(null)}
                 className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
               >
                 ✕
               </button>
             </div>
 
+            {confirmError && (
+              <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-200">
+                {confirmError}
+              </div>
+            )}
+
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={() => setDeleteTarget(null)}
+                onClick={() => setConfirmAction(null)}
                 className="rounded-lg border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 Vazgeç
               </button>
               <button
                 type="button"
-                onClick={confirmDelete}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
+                onClick={confirmStatusChange}
+                className={
+                  confirmAction.action === "activate"
+                    ? "rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+                    : "rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-400"
+                }
               >
-                Sil
+                {confirmAction.action === "activate" ? "Aktife Al" : "Pasife Al"}
               </button>
             </div>
           </div>
         </div>
       )}
+
     </section>
   );
 }

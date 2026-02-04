@@ -92,6 +92,7 @@ export async function GET(request: Request) {
     hasSerialNumber ? "serial_number" : null,
     "production_date",
     "product_code",
+    "brand_id",
     "report_template_code",
     "manual_override",
     "override_note",
@@ -283,11 +284,30 @@ export async function POST(request: Request) {
     templateCache.set(productCode, resolved);
   }
 
+  const productCodes = Array.from(new Set(rows.map((row: any) => row.productCode)))
+    .filter(Boolean) as string[];
+  const brandMap = new Map<string, string | null>();
+  if (productCodes.length) {
+    const { data: products, error: brandError } = await admin
+      .from("products")
+      .select("product_code, brand_id")
+      .in("product_code", productCodes);
+
+    if (brandError) {
+      return NextResponse.json({ error: brandError.message }, { status: 500 });
+    }
+
+    (products ?? []).forEach((product) => {
+      brandMap.set(product.product_code, product.brand_id ?? null);
+    });
+  }
+
   const insertRows = rows.flatMap((row: any) => {
     const startNumber = Number(row.startNumber);
     const endNumber = Number(row.endNumber);
     const productCode = row.productCode as string;
     const templateCode = templateCache.get(productCode) ?? null;
+    const brandId = brandMap.get(productCode) ?? null;
 
     const serials = [] as Array<Record<string, unknown>>;
     for (let current = startNumber; current <= endNumber; current += 1) {
@@ -297,6 +317,7 @@ export async function POST(request: Request) {
         serial_number: current,
         production_date: productionDate,
         product_code: productCode,
+        brand_id: brandId,
         report_template_code: templateCode,
         created_by: guard.userId,
         updated_by: guard.userId,

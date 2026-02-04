@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, type Editor, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -192,9 +192,14 @@ export function ReportTemplates() {
     const [error, setError] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
     const [editingCode, setEditingCode] = useState<string | null>(null);
-  const [form, setForm] = useState<TemplateFormState>(defaultFormState);
+    const [form, setForm] = useState<TemplateFormState>(defaultFormState);
         const [dragTestRowIndex, setDragTestRowIndex] = useState<number | null>(null);
         const [dragConformRowIndex, setDragConformRowIndex] = useState<number | null>(null);
+    const [saveAsCode, setSaveAsCode] = useState("");
+    const [saveAsName, setSaveAsName] = useState("");
+    const [isFixedToolsOpen, setIsFixedToolsOpen] = useState(false);
+    const [deleteFixedCode, setDeleteFixedCode] = useState("");
+    const [selectedFixedTemplateCode, setSelectedFixedTemplateCode] = useState("");
     const [brandSearch, setBrandSearch] = useState("");
     const [productSearch, setProductSearch] = useState("");
     const [search, setSearch] = useState("");
@@ -219,6 +224,7 @@ export function ReportTemplates() {
     const [previewLocale, setPreviewLocale] = useState<ReportTemplateLocale>("tr");
     const [outputTab, setOutputTab] = useState<"html" | "pdf">("html");
     const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+    const modalScrollRef = useRef<HTMLDivElement | null>(null);
 
     const isEditing = useMemo(() => editingCode !== null, [editingCode]);
 
@@ -251,6 +257,11 @@ export function ReportTemplates() {
   const openForCreate = () => {
       setEditingCode(null);
     setForm(defaultFormState);
+      setSaveAsCode("");
+      setSaveAsName("");
+      setIsFixedToolsOpen(false);
+      setDeleteFixedCode("");
+      setSelectedFixedTemplateCode("");
       setBrandSearch("");
       setProductSearch("");
       setFormError(null);
@@ -287,6 +298,11 @@ export function ReportTemplates() {
             de: normalizeSectionContent(template.translations?.de),
         },
     });
+        setSaveAsCode(`${template.code}-copy`);
+        setSaveAsName(`${template.name ?? template.code} (Kopya)`);
+        setIsFixedToolsOpen(false);
+        setDeleteFixedCode("");
+        setSelectedFixedTemplateCode(template.fixedTemplateKey ? template.code : "");
       setBrandSearch("");
       setProductSearch("");
       setFormError(null);
@@ -303,10 +319,42 @@ export function ReportTemplates() {
     setIsOpen(true);
   };
 
+    const openPreview = (template: ReportTemplate) => {
+        setEditingCode(template.code);
+        setForm({
+            code: template.code,
+            name: template.name ?? template.code,
+            description: template.description ?? "",
+            fixedTemplateKey: template.fixedTemplateKey ?? null,
+            fixedTemplateData: template.fixedTemplateData ?? null,
+            status: template.status,
+            brandIds: template.brandIds ?? [],
+            productCodes: template.productCodes ?? [],
+            productEffectiveFrom: template.productEffectiveFrom ?? "",
+            primaryBrandId: template.primaryBrandId ?? null,
+            primaryProductCode: template.primaryProductCode ?? null,
+            translations: {
+                tr: normalizeSectionContent(template.translations?.tr),
+                en: normalizeSectionContent(template.translations?.en),
+                de: normalizeSectionContent(template.translations?.de),
+            },
+        });
+        setPreviewLocale("tr");
+        setPreviewOpen(true);
+        setOutputTab("html");
+        setIsGeneratingPdf(false);
+        setIsOpen(false);
+    };
+
   const closeModal = () => {
     setIsOpen(false);
       setEditingCode(null);
     setForm(defaultFormState);
+      setSaveAsCode("");
+      setSaveAsName("");
+      setIsFixedToolsOpen(false);
+      setDeleteFixedCode("");
+      setSelectedFixedTemplateCode("");
         setBrandSearch("");
         setProductSearch("");
         setFormError(null);
@@ -511,6 +559,7 @@ export function ReportTemplates() {
     };
 
     const renderPreviewHtml = (locale: ReportTemplateLocale) => {
+        if (isReport01) return buildReport01ContentHtml();
         const sections = form.translations[locale] ?? { title: "", body: "", result: "" };
         const htmlParts = [sections.title, sections.body, sections.result]
             .map((content) => (content ? replaceTokens(content, sampleTokenValues) : ""))
@@ -554,6 +603,12 @@ export function ReportTemplates() {
     useEffect(() => {
         if (activeTab !== "general" && activeTab !== "fixed") {
             setActiveTab("general");
+        }
+    }, [activeTab]);
+
+    useEffect(() => {
+        if (modalScrollRef.current) {
+            modalScrollRef.current.scrollTop = 0;
         }
     }, [activeTab]);
 
@@ -663,6 +718,48 @@ export function ReportTemplates() {
         if (current && nextIds.includes(current)) return current;
         if (nextIds.length === 1) return nextIds[0];
         return nextIds.length ? nextIds[0] : null;
+    };
+
+    const handleSaveAsFixedTemplate = async () => {
+        if (!saveAsCode.trim()) {
+            setFormError("Yeni şablon kodu zorunlu.");
+            return;
+        }
+        if (!saveAsName.trim()) {
+            setFormError("Yeni şablon adı zorunlu.");
+            return;
+        }
+        setIsSaving(true);
+        setFormError(null);
+        try {
+            await createReportTemplate({
+                code: saveAsCode.trim(),
+                name: saveAsName.trim(),
+                description: form.description ?? "",
+                fixedTemplateKey: form.fixedTemplateKey ?? null,
+                fixedTemplateData: form.fixedTemplateData ?? DEFAULT_REPORT01_DATA,
+                status: form.status,
+                brandIds: form.brandIds,
+                productCodes: form.productCodes,
+                productEffectiveFrom: form.productEffectiveFrom || null,
+                primaryBrandId: form.primaryBrandId,
+                primaryProductCode: form.primaryProductCode,
+                translations: form.translations,
+            });
+            await refreshTemplates();
+            setEditingCode(saveAsCode.trim());
+            setForm((prev) => ({
+                ...prev,
+                code: saveAsCode.trim(),
+                name: saveAsName.trim(),
+            }));
+            setSaveAsCode("");
+            setSaveAsName("");
+        } catch (err) {
+            setFormError(err instanceof Error ? err.message : "Şablon kaydedilemedi");
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     const moveTestRow = (fromIndex: number, toIndex: number) => {
@@ -982,14 +1079,13 @@ export function ReportTemplates() {
                                   <th className="px-4 py-3">Açıklama</th>
                                   <th className="px-4 py-3">Markalar</th>
                                   <th className="px-4 py-3">Ürünler</th>
-                                  <th className="px-4 py-3">Durum</th>
                                   <th className="px-4 py-3">İşlemler</th>
                               </tr>
                           </thead>
                           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                               {isLoading ? (
                                   <tr>
-                                      <td className="px-4 py-6 text-sm text-zinc-500" colSpan={7}>
+                                      <td className="px-4 py-6 text-sm text-zinc-500" colSpan={6}>
                                           Yükleniyor...
                                       </td>
                                   </tr>
@@ -1015,19 +1111,28 @@ export function ReportTemplates() {
                                               {template.productCodes.length} ürün
                                           </td>
                                           <td className="px-4 py-3">
-                                              <button
-                                                  type="button"
-                                                  onClick={() => toggleStatus(template)}
-                                                  className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${template.status === "Aktif"
-                                                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200"
-                                                      : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
-                                                      }`}
-                                              >
-                                                  {template.status}
-                                              </button>
-                                          </td>
-                                          <td className="px-4 py-3">
                                               <div className="flex flex-wrap gap-2">
+                                                  <button
+                                                      type="button"
+                                                      onClick={() => openPreview(template)}
+                                                      title="Ön izleme"
+                                                      aria-label="Ön izleme"
+                                                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                                  >
+                                                      <svg
+                                                          aria-hidden="true"
+                                                          className="h-3.5 w-3.5"
+                                                          viewBox="0 0 24 24"
+                                                          fill="none"
+                                                          stroke="currentColor"
+                                                          strokeWidth="2"
+                                                          strokeLinecap="round"
+                                                          strokeLinejoin="round"
+                                                      >
+                                                          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z" />
+                                                          <circle cx="12" cy="12" r="3" />
+                                                      </svg>
+                                                  </button>
                                                   <button
                                                       type="button"
                                                       onClick={() => openForEdit(template)}
@@ -1049,6 +1154,50 @@ export function ReportTemplates() {
                                                           <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
                                                       </svg>
                                                   </button>
+                                                  {template.status === "Aktif" ? (
+                                                      <button
+                                                          type="button"
+                                                          onClick={() => toggleStatus(template)}
+                                                          title="Pasife Al"
+                                                          aria-label="Pasife Al"
+                                                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50 dark:border-amber-900/60 dark:text-amber-200 dark:hover:bg-amber-900/30"
+                                                      >
+                                                          <svg
+                                                              aria-hidden="true"
+                                                              className="h-3.5 w-3.5"
+                                                              viewBox="0 0 24 24"
+                                                              fill="none"
+                                                              stroke="currentColor"
+                                                              strokeWidth="2"
+                                                              strokeLinecap="round"
+                                                              strokeLinejoin="round"
+                                                          >
+                                                              <rect x="6" y="4" width="4" height="16" />
+                                                              <rect x="14" y="4" width="4" height="16" />
+                                                          </svg>
+                                                      </button>
+                                                  ) : (
+                                                      <button
+                                                          type="button"
+                                                          onClick={() => toggleStatus(template)}
+                                                          title="Aktife Al"
+                                                          aria-label="Aktife Al"
+                                                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/60 dark:text-emerald-200 dark:hover:bg-emerald-900/30"
+                                                      >
+                                                          <svg
+                                                              aria-hidden="true"
+                                                              className="h-3.5 w-3.5"
+                                                              viewBox="0 0 24 24"
+                                                              fill="none"
+                                                              stroke="currentColor"
+                                                              strokeWidth="2"
+                                                              strokeLinecap="round"
+                                                              strokeLinejoin="round"
+                                                          >
+                                                              <polygon points="5 3 19 12 5 21 5 3" />
+                                                          </svg>
+                                                      </button>
+                                                  )}
                                                   <button
                                                       type="button"
                                                       onClick={() => handleDelete(template)}
@@ -1081,7 +1230,7 @@ export function ReportTemplates() {
                               {!isLoading && !visibleTemplates.length && (
                                   <tr>
                                       <td
-                                          colSpan={7}
+                                          colSpan={6}
                                           className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400"
                                       >
                                           Henüz şablon yok.
@@ -1095,8 +1244,8 @@ export function ReportTemplates() {
           )}
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-                                    <div className="flex w-full max-w-4xl flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900 max-h-[90vh]">
+              <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 py-8">
+                  <div className="flex w-full max-w-4xl flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-zinc-900 max-h-[90vh] min-h-[70vh]">
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="text-lg font-semibold">
@@ -1115,32 +1264,32 @@ export function ReportTemplates() {
               </button>
             </div>
 
-                                            <div className="mt-6 flex-1 overflow-y-auto pr-2">
+                      <div ref={modalScrollRef} className="mt-6 flex-1 overflow-y-auto pr-2">
                                                     <div className="space-y-4">
-                          <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 pb-3 text-sm dark:border-zinc-800">
-                              <button
-                                  type="button"
-                                  onClick={() => setActiveTab("general")}
-                                  className={`rounded - full px - 3 py - 1 text - xs font - semibold uppercase tracking - wide ${
-    activeTab === "general"
-    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-    : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-200"
-} `}
-                              >
-                                  Genel Bilgiler
-                              </button>
-                              <button
-                                  type="button"
-                                  onClick={() => setActiveTab("fixed")}
-                                  className={`rounded - full px - 3 py - 1 text - xs font - semibold uppercase tracking - wide ${
-    activeTab === "fixed"
-    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-    : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-200"
-}`}
-                              >
-                                  Sabit Şablon
-                              </button>
-                          </div>
+                              <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+                                  <div className="inline-flex rounded-full bg-zinc-100 p-1 text-sm dark:bg-zinc-800">
+                                      <button
+                                          type="button"
+                                          onClick={() => setActiveTab("general")}
+                                          className={`px-4 py-1.5 text-xs font-semibold transition ${activeTab === "general"
+                                                  ? "rounded-full bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-100"
+                                                  : "rounded-full text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+                                              }`}
+                                      >
+                                          Genel Bilgiler
+                                      </button>
+                                      <button
+                                          type="button"
+                                          onClick={() => setActiveTab("fixed")}
+                                          className={`px-4 py-1.5 text-xs font-semibold transition ${activeTab === "fixed"
+                                                  ? "rounded-full bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-100"
+                                                  : "rounded-full text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+                                              }`}
+                                      >
+                                          Sabit Şablon
+                                      </button>
+                                  </div>
+                              </div>
 
                           {activeTab === "general" && (
                               <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
@@ -1355,28 +1504,141 @@ export function ReportTemplates() {
                           {activeTab === "fixed" && (
                               <div className="space-y-4">
                                   <div className="space-y-1">
-                                      <label className="text-sm font-medium">Sabit Şablon</label>
+                                          <label className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
+                                              Sabit Şablon
+                                          </label>
                                       <select
-                                          value={form.fixedTemplateKey ?? ""}
-                                          onChange={(event) =>
+                                              value={selectedFixedTemplateCode}
+                                              onChange={(event) => {
+                                                  const code = event.target.value;
+                                                  if (!code) {
+                                                      setSelectedFixedTemplateCode("");
+                                                      setForm((prev) => ({
+                                                          ...prev,
+                                                      fixedTemplateKey: null,
+                                                      fixedTemplateData: null,
+                                                  }));
+                                                  return;
+                                              }
+                                              const selected = templates.find(
+                                                  (template) => template.code === code
+                                              );
+                                              if (!selected) return;
+                                              setSelectedFixedTemplateCode(code);
                                               setForm((prev) => ({
                                                   ...prev,
-                                                  fixedTemplateKey: event.target.value || null,
-                                                  fixedTemplateData:
-                                                      event.target.value === "report-01"
-                                                          ? prev.fixedTemplateData ?? DEFAULT_REPORT01_DATA
-                                                          : prev.fixedTemplateData,
-                                              }))
-                                          }
+                                                  fixedTemplateKey: selected.fixedTemplateKey ?? null,
+                                                  fixedTemplateData: selected.fixedTemplateData ?? prev.fixedTemplateData,
+                                              }));
+                                          }}
                                           className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
                                       >
                                           <option value="">Seçilmedi</option>
-                                          {FIXED_TEMPLATES.map((template) => (
-                                              <option key={template.key} value={template.key}>
-                                                  {template.label}
-                                              </option>
-                                          ))}
-                                      </select>
+                                              {templates
+                                                  .filter((template) => template.fixedTemplateKey)
+                                                  .map((template) => (
+                                                      <option key={template.code} value={template.code}>
+                                                          {template.name || template.code}
+                                                      </option>
+                                                  ))}
+                                          </select>
+                                      </div>
+                                      <div className="rounded-2xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
+                                          <button
+                                              type="button"
+                                              onClick={() => setIsFixedToolsOpen((prev) => !prev)}
+                                              className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-zinc-900 dark:text-zinc-100"
+                                          >
+                                              Sabit Şablon Araçları
+                                              <span className="text-zinc-400">
+                                                  {isFixedToolsOpen ? "−" : "+"}
+                                              </span>
+                                          </button>
+                                          {isFixedToolsOpen && (
+                                              <div className="space-y-4 px-4 pb-4">
+                                                  <div>
+                                                      <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                                                          Sabit Şablonu Yeni Kaydet
+                                                      </div>
+                                                      <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                                          Mevcut düzenlemeyi yeni bir sabit şablon olarak kaydedin.
+                                                      </div>
+                                                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                                          <div className="space-y-1">
+                                                              <label className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
+                                                                  Yeni Şablon Kodu
+                                                              </label>
+                                                              <input
+                                                                  value={saveAsCode}
+                                                                  onChange={(event) => setSaveAsCode(event.target.value)}
+                                                                  placeholder="RAPOR-01-KOPYA"
+                                                                  className="w-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                                                              />
+                                                          </div>
+                                                          <div className="space-y-1">
+                                                              <label className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
+                                                                  Yeni Şablon Adı
+                                                              </label>
+                                                              <input
+                                                                  value={saveAsName}
+                                                                  onChange={(event) => setSaveAsName(event.target.value)}
+                                                                  placeholder="Rapor 01 (Kopya)"
+                                                                  className="w-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                                                              />
+                                                          </div>
+                                                      </div>
+                                                      <div className="mt-3">
+                                                          <button
+                                                              type="button"
+                                                              onClick={handleSaveAsFixedTemplate}
+                                                              disabled={isSaving}
+                                                              className="rounded-md border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                                          >
+                                                              Yeni Sabit Şablon Olarak Kaydet
+                                                          </button>
+                                                      </div>
+                                                  </div>
+                                                  <div className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                                                      <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                                                          Sabit Şablon Sil
+                                                      </div>
+                                                      <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                                          Seçilen sabit şablon silinir. Bu işlem geri alınamaz.
+                                                      </div>
+                                                      <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
+                                                          <select
+                                                              value={deleteFixedCode}
+                                                              onChange={(event) => setDeleteFixedCode(event.target.value)}
+                                                              className="w-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                                                          >
+                                                              <option value="">Şablon seçin</option>
+                                                              {templates
+                                                                  .filter((template) => template.fixedTemplateKey)
+                                                                  .map((template) => (
+                                                                      <option key={template.code} value={template.code}>
+                                                                          {template.name || template.code}
+                                                                      </option>
+                                                                  ))}
+                                                          </select>
+                                                          <button
+                                                              type="button"
+                                                              disabled={!deleteFixedCode}
+                                                              onClick={() => {
+                                                                  const target = templates.find(
+                                                                      (template) => template.code === deleteFixedCode
+                                                                  );
+                                                                  if (target) {
+                                                                      setDeleteTarget(target);
+                                                                  }
+                                                              }}
+                                                              className="rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-900/30"
+                                                          >
+                                                              Sil
+                                                          </button>
+                                                      </div>
+                                                  </div>
+                                              </div>
+                                          )}
                                   </div>
                                   {isReport01 && (
                                       <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
