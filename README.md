@@ -154,6 +154,7 @@ Notlar:
 - `serial_query_brand_visibility` ayarı ile marka seçimi görünürlüğü yönetilir:
   - `default_only`: Varsayılan marka görünür, seçim alanı kapalı.
   - `all`: Marka seçimi açık ve zorunlu.
+- Ziyaretçi sorgu ekranında dil seçimi yapılabilir; arayüz ve rapor dili seçilen dile göre değişir.
 
 ## İstatistik Raporları
 
@@ -167,6 +168,8 @@ Notlar:
 - Başarısız sorgular `public_query_failed_logs` tablosuna yazılır.
 - Dashboard “Sorgulama Sayısı” başarı/başarısız toplamlarından gelir.
 - “En Çok Aranan Ürünler” listesi sorgu logları üzerinden hesaplanır.
+- Admin CRUD işlemleri (kullanıcı/marka/ürün/şablon/seri üretimi) `audit_logs` tablosuna yazılır.
+- `audit_log_trigger` tetikleyicisi ile `brands`, `products`, `report_templates`, `production_items`, `user_profiles` tabloları otomatik loglanır.
 
 ## Yeni / Güncellenen Tablolar (DB)
 
@@ -183,6 +186,13 @@ Notlar:
   - value (text/json)
 - brands
   - brand_serial_rules (jsonb) -> { format: "##/######" }
+- audit_logs
+  - action (text)
+  - table_name (text)
+  - record_id (text)
+  - old_data (jsonb)
+  - new_data (jsonb)
+  - actor_id (uuid)
 
 ## Excel Dışa Aktarma
 
