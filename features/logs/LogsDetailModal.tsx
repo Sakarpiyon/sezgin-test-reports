@@ -47,7 +47,7 @@ export function LogsDetailModal({ log, onClose }: LogsDetailModalProps) {
           <div className="flex items-center justify-between">
             <span className="text-zinc-500 dark:text-zinc-400">Aksiyon</span>
             <span className="font-medium text-zinc-900 dark:text-zinc-100">
-              {log.action}
+              {log.summary ?? log.action}
             </span>
           </div>
           <div className="flex items-center justify-between">

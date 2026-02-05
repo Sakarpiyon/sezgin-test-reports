@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/services/supabase/server";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
+import { insertAuditLog } from "@/services/logs/auditLogService";
 
 type UpdatePayload = {
   name?: string;
@@ -48,7 +49,7 @@ async function ensureAdmin(request: Request) {
     return { ok: false, response: NextResponse.json({}, { status: 403 }) };
   }
 
-  return { ok: true } as const;
+  return { ok: true, userId: user.id } as const;
 }
 
 export async function PATCH(
@@ -73,6 +74,11 @@ export async function PATCH(
   }
 
   const admin = createSupabaseAdminClient();
+  const { data: existingProfile } = await admin
+    .from("user_profiles")
+    .select("user_id, role, active, company_name, phone, brand_ids")
+    .eq("user_id", effectiveUserId)
+    .single();
   const updates: Record<string, unknown> = {};
   if (body.role !== undefined) updates.role = body.role;
   if (body.active !== undefined) updates.active = body.active;
@@ -106,6 +112,33 @@ export async function PATCH(
     }
   }
 
+  await insertAuditLog(admin, {
+    action: "UPDATE",
+    tableName: "user_profiles",
+    recordId: effectiveUserId,
+    actorId: guard.userId,
+    oldData: existingProfile
+      ? {
+        id: existingProfile.user_id,
+        role: existingProfile.role,
+        active: existingProfile.active,
+        companyName: existingProfile.company_name ?? null,
+        phone: existingProfile.phone ?? null,
+        brandIds: existingProfile.brand_ids ?? [],
+      }
+      : null,
+    newData: {
+      id: effectiveUserId,
+      role: body.role ?? existingProfile?.role ?? null,
+      active: body.active ?? existingProfile?.active ?? null,
+      companyName: body.companyName ?? existingProfile?.company_name ?? null,
+      phone: body.phone ?? existingProfile?.phone ?? null,
+      brandIds: body.brandIds ?? existingProfile?.brand_ids ?? [],
+      name: body.name ?? undefined,
+      email: body.email ?? undefined,
+    },
+  });
+
   return NextResponse.json({ ok: true });
 }
 
@@ -121,11 +154,33 @@ export async function DELETE(
   }
 
   const admin = createSupabaseAdminClient();
+  const { data: existingProfile } = await admin
+    .from("user_profiles")
+    .select("user_id, role, active, company_name, phone, brand_ids")
+    .eq("user_id", params.userId)
+    .single();
   const { error } = await admin.auth.admin.deleteUser(params.userId);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await insertAuditLog(admin, {
+    action: "DELETE",
+    tableName: "user_profiles",
+    recordId: params.userId,
+    actorId: guard.userId,
+    oldData: existingProfile
+      ? {
+        id: existingProfile.user_id,
+        role: existingProfile.role,
+        active: existingProfile.active,
+        companyName: existingProfile.company_name ?? null,
+        phone: existingProfile.phone ?? null,
+        brandIds: existingProfile.brand_ids ?? [],
+      }
+      : null,
+  });
 
   return NextResponse.json({ ok: true });
 }

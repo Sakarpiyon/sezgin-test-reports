@@ -8,6 +8,7 @@ type LogsTableProps = {
   totalPages: number;
   onPageChange: (page: number) => void;
   onRowClick: (log: LogItem) => void;
+  isLoading?: boolean;
 };
 
 export function LogsTable({
@@ -16,6 +17,7 @@ export function LogsTable({
   totalPages,
   onPageChange,
   onRowClick,
+  isLoading = false,
 }: LogsTableProps) {
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -31,7 +33,17 @@ export function LogsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {logs.length === 0 && (
+            {isLoading && (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400"
+                >
+                  Yükleniyor...
+                </td>
+              </tr>
+            )}
+            {!isLoading && logs.length === 0 && (
               <tr>
                 <td
                   colSpan={5}
@@ -55,7 +67,7 @@ export function LogsTable({
                 </td>
                 <td className="px-4 py-3">
                   <span className="inline-flex rounded-full bg-zinc-100 px-2 py-1 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                    {log.action}
+                    {log.summary ?? log.action}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-zinc-700 dark:text-zinc-200">

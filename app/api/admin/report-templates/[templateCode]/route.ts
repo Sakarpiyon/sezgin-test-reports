@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
 import { createSupabaseServerClient } from "@/services/supabase/server";
+import { insertAuditLog } from "@/services/logs/auditLogService";
 
 const buildInList = (values: string[]) => {
   const escaped = values.map((value) => `"${value.replace(/"/g, "")}"`);
@@ -41,7 +42,7 @@ async function ensureAdmin(request: Request) {
     return { ok: false, response: NextResponse.json({}, { status: 403 }) };
   }
 
-  return { ok: true } as const;
+  return { ok: true, userId: user.id } as const;
 }
 
 export async function PATCH(
@@ -91,6 +92,11 @@ export async function PATCH(
     : {};
 
   const admin = createSupabaseAdminClient();
+  const { data: existingTemplate } = await admin
+    .from("report_templates")
+    .select("template_code, active, name, description, fixed_template_key")
+    .eq("template_code", templateCode)
+    .single();
 
   const { error } = await admin
     .from("report_templates")
@@ -216,6 +222,34 @@ export async function PATCH(
     return NextResponse.json({ error: translationError.message }, { status: 500 });
   }
 
+  await insertAuditLog(admin, {
+    action: "UPDATE",
+    tableName: "report_templates",
+    recordId: templateCode,
+    actorId: guard.userId,
+    oldData: existingTemplate
+      ? {
+        template_code: existingTemplate.template_code,
+        name: existingTemplate.name ?? existingTemplate.template_code,
+        description: existingTemplate.description ?? "",
+        fixed_template_key: existingTemplate.fixed_template_key ?? null,
+        active: existingTemplate.active ?? true,
+      }
+      : null,
+    newData: {
+      template_code: templateCode,
+      name: name ?? existingTemplate?.name ?? templateCode,
+      description: description ?? existingTemplate?.description ?? "",
+      fixed_template_key: fixedTemplateKey || null,
+      active: status === "Aktif",
+      brandIds: uniqueBrandIds,
+      productCodes: uniqueProductCodes,
+      primaryBrandId,
+      primaryProductCode,
+      productEffectiveFrom: productEffectiveFrom || null,
+    },
+  });
+
   return NextResponse.json({ ok: true });
 }
 
@@ -228,6 +262,11 @@ export async function DELETE(
 
   const templateCode = params.templateCode;
   const admin = createSupabaseAdminClient();
+  const { data: existingTemplate } = await admin
+    .from("report_templates")
+    .select("template_code, active, name, description, fixed_template_key")
+    .eq("template_code", templateCode)
+    .single();
   const { error } = await admin
     .from("report_templates")
     .delete()
@@ -236,6 +275,22 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await insertAuditLog(admin, {
+    action: "DELETE",
+    tableName: "report_templates",
+    recordId: templateCode,
+    actorId: guard.userId,
+    oldData: existingTemplate
+      ? {
+        template_code: existingTemplate.template_code,
+        name: existingTemplate.name ?? existingTemplate.template_code,
+        description: existingTemplate.description ?? "",
+        fixed_template_key: existingTemplate.fixed_template_key ?? null,
+        active: existingTemplate.active ?? true,
+      }
+      : null,
+  });
 
   return NextResponse.json({ ok: true });
 }

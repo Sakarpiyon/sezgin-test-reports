@@ -9,9 +9,14 @@ export type LogsFiltersValue = {
   action: "" | LogActionType;
 };
 
+export type LogsUserOption = {
+  id: string;
+  label: string;
+};
+
 type LogsFiltersProps = {
   value: LogsFiltersValue;
-  users: string[];
+  users: LogsUserOption[];
   actions: LogActionType[];
   onChange: (value: LogsFiltersValue) => void;
 };
@@ -56,8 +61,8 @@ export function LogsFilters({ value, users, actions, onChange }: LogsFiltersProp
         >
           <option value="">Tümü</option>
           {users.map((user) => (
-            <option key={user} value={user}>
-              {user}
+            <option key={user.id} value={user.id}>
+              {user.label}
             </option>
           ))}
         </select>

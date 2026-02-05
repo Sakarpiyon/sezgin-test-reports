@@ -162,6 +162,26 @@ CREATE TRIGGER user_profiles_audit_trigger
 AFTER INSERT OR UPDATE OR DELETE ON public.user_profiles
 FOR EACH ROW EXECUTE FUNCTION public.audit_log_trigger();
 
+DROP TRIGGER IF EXISTS brands_audit_trigger ON public.brands;
+CREATE TRIGGER brands_audit_trigger
+AFTER INSERT OR UPDATE OR DELETE ON public.brands
+FOR EACH ROW EXECUTE FUNCTION public.audit_log_trigger();
+
+DROP TRIGGER IF EXISTS products_audit_trigger ON public.products;
+CREATE TRIGGER products_audit_trigger
+AFTER INSERT OR UPDATE OR DELETE ON public.products
+FOR EACH ROW EXECUTE FUNCTION public.audit_log_trigger();
+
+DROP TRIGGER IF EXISTS report_templates_audit_trigger ON public.report_templates;
+CREATE TRIGGER report_templates_audit_trigger
+AFTER INSERT OR UPDATE OR DELETE ON public.report_templates
+FOR EACH ROW EXECUTE FUNCTION public.audit_log_trigger();
+
+DROP TRIGGER IF EXISTS production_items_audit_trigger ON public.production_items;
+CREATE TRIGGER production_items_audit_trigger
+AFTER INSERT OR UPDATE OR DELETE ON public.production_items
+FOR EACH ROW EXECUTE FUNCTION public.audit_log_trigger();
+
 -- production_items (seri yönetimi alanları)
 ALTER TABLE public.production_items
   ADD COLUMN IF NOT EXISTS id uuid DEFAULT gen_random_uuid(),

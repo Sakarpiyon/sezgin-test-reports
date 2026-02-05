@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/services/supabase/server";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
+import { insertAuditLog } from "@/services/logs/auditLogService";
 
 type BrandUpdatePayload = {
   name?: string;
@@ -48,7 +49,7 @@ async function ensureAdmin(request: Request) {
     return { ok: false, response: NextResponse.json({}, { status: 403 }) };
   }
 
-  return { ok: true } as const;
+  return { ok: true, userId: user.id } as const;
 }
 
 export async function PATCH(
@@ -87,6 +88,11 @@ export async function PATCH(
   }
 
   const admin = createSupabaseAdminClient();
+  const { data: existingBrand } = await admin
+    .from("brands")
+    .select("id, name, code, status, logo_path, default, brand_serial_rules")
+    .eq("id", effectiveBrandId)
+    .single();
 
   if (body.isDefault) {
     await admin
@@ -102,6 +108,33 @@ export async function PATCH(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await insertAuditLog(admin, {
+    action: "UPDATE",
+    tableName: "brands",
+    recordId: effectiveBrandId,
+    actorId: guard.userId,
+    oldData: existingBrand
+      ? {
+        id: existingBrand.id,
+        name: existingBrand.name,
+        code: existingBrand.code,
+        status: existingBrand.status,
+        logoPath: existingBrand.logo_path ?? null,
+        isDefault: existingBrand.default ?? false,
+        brandSerialRules: existingBrand.brand_serial_rules ?? null,
+      }
+      : null,
+    newData: {
+      id: effectiveBrandId,
+      name: body.name ?? existingBrand?.name ?? null,
+      code: body.code ?? existingBrand?.code ?? null,
+      status: body.status ?? existingBrand?.status ?? null,
+      logoPath: body.logoPath ?? existingBrand?.logo_path ?? null,
+      isDefault: body.isDefault ?? existingBrand?.default ?? false,
+      brandSerialRules: body.brandSerialRules ?? existingBrand?.brand_serial_rules ?? null,
+    },
+  });
 
   return NextResponse.json({ ok: true });
 }
@@ -124,6 +157,11 @@ export async function DELETE(
   }
 
   const admin = createSupabaseAdminClient();
+  const { data: existingBrand } = await admin
+    .from("brands")
+    .select("id, name, code, status, logo_path, default, brand_serial_rules")
+    .eq("id", effectiveBrandId)
+    .single();
   const { error } = await admin
     .from("brands")
     .delete()
@@ -132,6 +170,24 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await insertAuditLog(admin, {
+    action: "DELETE",
+    tableName: "brands",
+    recordId: effectiveBrandId,
+    actorId: guard.userId,
+    oldData: existingBrand
+      ? {
+        id: existingBrand.id,
+        name: existingBrand.name,
+        code: existingBrand.code,
+        status: existingBrand.status,
+        logoPath: existingBrand.logo_path ?? null,
+        isDefault: existingBrand.default ?? false,
+        brandSerialRules: existingBrand.brand_serial_rules ?? null,
+      }
+      : null,
+  });
 
   return NextResponse.json({ ok: true });
 }

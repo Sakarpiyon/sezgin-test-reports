@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
 import { createSupabaseServerClient } from "@/services/supabase/server";
+import { insertAuditLog } from "@/services/logs/auditLogService";
 
 async function hasColumn(
   admin: ReturnType<typeof createSupabaseAdminClient>,
@@ -332,6 +333,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  await insertAuditLog(admin, {
+    action: "CREATE",
+    tableName: "production_items",
+    recordId: `${yearPrefix}`,
+    actorId: guard.userId,
+    newData: {
+      yearPrefix,
+      productionDate,
+      count: insertRows.length,
+      productCodes,
+    },
+  });
+
   return NextResponse.json({ ok: true, count: insertRows.length });
 }
 
@@ -350,6 +364,13 @@ export async function PATCH(request: Request) {
   const productCode =
     typeof body?.productCode === "string" ? body.productCode : undefined;
   const admin = createSupabaseAdminClient();
+  const { data: existingItem } = await admin
+    .from("production_items")
+    .select(
+      "serial_no, production_date, product_code, report_template_code, active, manual_override, override_note, brand_id"
+    )
+    .eq("serial_no", serialNo)
+    .single();
   const [hasEffectiveFrom, hasActive, hasDeactivatedAt, hasDeactivatedBy] =
     await Promise.all([
       hasColumn(admin, "product_report_templates", "effective_from"),
@@ -432,6 +453,38 @@ export async function PATCH(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await insertAuditLog(admin, {
+    action: "UPDATE",
+    tableName: "production_items",
+    recordId: serialNo,
+    actorId: guard.userId,
+    oldData: existingItem
+      ? {
+        serial_no: existingItem.serial_no,
+        production_date: existingItem.production_date,
+        product_code: existingItem.product_code,
+        report_template_code: existingItem.report_template_code,
+        active: existingItem.active,
+        brand_id: existingItem.brand_id ?? null,
+        manual_override: existingItem.manual_override ?? false,
+        override_note: existingItem.override_note ?? null,
+      }
+      : null,
+    newData: {
+      serial_no: serialNo,
+      production_date: updates.production_date ?? existingItem?.production_date,
+      product_code: updates.product_code ?? existingItem?.product_code,
+      report_template_code:
+        updates.report_template_code ?? existingItem?.report_template_code,
+      active: updates.active ?? existingItem?.active,
+      brand_id: existingItem?.brand_id ?? null,
+      manual_override: existingItem?.manual_override ?? false,
+      override_note: existingItem?.override_note ?? null,
+      deactivated_at: updates.deactivated_at ?? null,
+      deactivated_by: updates.deactivated_by ?? null,
+    },
+  });
 
   return NextResponse.json({ ok: true });
 }

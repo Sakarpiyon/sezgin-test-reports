@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/services/supabase/server";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
+import { insertAuditLog } from "@/services/logs/auditLogService";
 
 async function ensureAdmin(request: Request) {
   const supabase = await createSupabaseServerClient();
@@ -36,7 +37,7 @@ async function ensureAdmin(request: Request) {
     return { ok: false, response: NextResponse.json({}, { status: 403 }) };
   }
 
-  return { ok: true } as const;
+    return { ok: true, userId: user.id } as const;
 }
 
 export async function GET(request: Request) {
@@ -321,6 +322,25 @@ export async function POST(request: Request) {
     if (translationError) {
         return NextResponse.json({ error: translationError.message }, { status: 500 });
     }
+
+    await insertAuditLog(admin, {
+        action: "CREATE",
+        tableName: "report_templates",
+        recordId: code,
+        actorId: guard.userId,
+        newData: {
+            template_code: code,
+            name: name || code,
+            description,
+            fixed_template_key: fixedTemplateKey || null,
+            active: status === "Aktif",
+            brandIds: uniqueBrandIds,
+            productCodes: uniqueProductCodes,
+            primaryBrandId,
+            primaryProductCode,
+            productEffectiveFrom: productEffectiveFrom || null,
+        },
+    });
 
     return NextResponse.json({ ok: true });
 }

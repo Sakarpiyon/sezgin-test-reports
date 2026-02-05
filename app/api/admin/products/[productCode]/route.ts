@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/services/supabase/server";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
+import { insertAuditLog } from "@/services/logs/auditLogService";
 
 const DEFAULT_LANG = "tr";
 
@@ -48,7 +49,7 @@ async function ensureAdmin(request: Request) {
     return { ok: false, response: NextResponse.json({}, { status: 403 }) };
   }
 
-  return { ok: true } as const;
+  return { ok: true, userId: user.id } as const;
 }
 
 export async function PATCH(
@@ -82,6 +83,17 @@ export async function PATCH(
   if (body.description !== undefined) updates.description = body.description;
 
   const admin = createSupabaseAdminClient();
+  const { data: existingProduct } = await admin
+    .from("products")
+    .select("product_code, brand_id, report_template_code, active, image_path, description")
+    .eq("product_code", effectiveProductCode)
+    .single();
+  const { data: existingTranslation } = await admin
+    .from("product_translations")
+    .select("product_name, lang")
+    .eq("product_code", effectiveProductCode)
+    .eq("lang", DEFAULT_LANG)
+    .single();
 
   if (Object.keys(updates).length) {
     const { error } = await admin
@@ -114,6 +126,36 @@ export async function PATCH(
     }
   }
 
+  await insertAuditLog(admin, {
+    action: "UPDATE",
+    tableName: "products",
+    recordId: effectiveProductCode,
+    actorId: guard.userId,
+    oldData: existingProduct
+      ? {
+        product_code: existingProduct.product_code,
+        name: existingTranslation?.product_name ?? "",
+        description: existingProduct.description ?? "",
+        brand_id: existingProduct.brand_id ?? null,
+        report_template_code: existingProduct.report_template_code ?? null,
+        active: existingProduct.active ?? true,
+        image_path: existingProduct.image_path ?? null,
+      }
+      : null,
+    newData: {
+      product_code: effectiveProductCode,
+      name: body.name ?? existingTranslation?.product_name ?? "",
+      description: body.description ?? existingProduct?.description ?? "",
+      brand_id: body.brandId ?? existingProduct?.brand_id ?? null,
+      report_template_code: body.templateCode ?? existingProduct?.report_template_code ?? null,
+      active:
+        body.status !== undefined
+          ? body.status === "Aktif"
+          : existingProduct?.active ?? true,
+      image_path: body.imagePath ?? existingProduct?.image_path ?? null,
+    },
+  });
+
   return NextResponse.json({ ok: true });
 }
 
@@ -138,6 +180,17 @@ export async function DELETE(
   }
 
   const admin = createSupabaseAdminClient();
+  const { data: existingProduct } = await admin
+    .from("products")
+    .select("product_code, brand_id, report_template_code, active, image_path, description")
+    .eq("product_code", effectiveProductCode)
+    .single();
+  const { data: existingTranslation } = await admin
+    .from("product_translations")
+    .select("product_name, lang")
+    .eq("product_code", effectiveProductCode)
+    .eq("lang", DEFAULT_LANG)
+    .single();
   const { error } = await admin
     .from("products")
     .update({ active: false })
@@ -146,6 +199,28 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await insertAuditLog(admin, {
+    action: "DELETE",
+    tableName: "products",
+    recordId: effectiveProductCode,
+    actorId: guard.userId,
+    oldData: existingProduct
+      ? {
+        product_code: existingProduct.product_code,
+        name: existingTranslation?.product_name ?? "",
+        description: existingProduct.description ?? "",
+        brand_id: existingProduct.brand_id ?? null,
+        report_template_code: existingProduct.report_template_code ?? null,
+        active: existingProduct.active ?? true,
+        image_path: existingProduct.image_path ?? null,
+      }
+      : null,
+    newData: {
+      product_code: effectiveProductCode,
+      active: false,
+    },
+  });
 
   return NextResponse.json({ ok: true, softDeleted: true });
 }

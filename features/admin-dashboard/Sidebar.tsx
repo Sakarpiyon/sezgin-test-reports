@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { logout } from "@/services/auth/authService";
+import { getBrandLogoUrl, getBrands } from "@/services/brands/brandsService";
 
 type SidebarItem = {
   id: AdminSection;
@@ -47,6 +48,7 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark" | "soft">("light");
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [defaultBrandLogoUrl, setDefaultBrandLogoUrl] = useState<string>("");
 
   useEffect(() => {
     const stored = localStorage.getItem("admin-theme");
@@ -59,6 +61,27 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
   useEffect(() => {
     const stored = localStorage.getItem("admin-sidebar-collapsed");
     setIsCollapsed(stored === "true");
+  }, []);
+
+  useEffect(() => {
+    let isActive = true;
+    const loadDefaultBrand = async () => {
+      try {
+        const brands = await getBrands();
+        const defaultBrand = brands.find((brand) => brand.isDefault) ?? brands[0];
+        const logoUrl = defaultBrand?.logoPath
+          ? getBrandLogoUrl(defaultBrand.logoPath)
+          : "";
+        if (isActive) setDefaultBrandLogoUrl(logoUrl);
+      } catch {
+        if (isActive) setDefaultBrandLogoUrl("");
+      }
+    };
+
+    loadDefaultBrand();
+    return () => {
+      isActive = false;
+    };
   }, []);
 
   const setThemeMode = (mode: "light" | "dark" | "soft") => {
@@ -97,11 +120,9 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
         isCollapsed ? "lg:w-20" : "lg:w-72"
       }`}
     >
-      <div className={`mb-6 ${isCollapsed ? "flex flex-col items-center gap-3" : ""}`}>
+      <div className="mb-6 flex flex-col gap-4">
         <div className="flex w-full items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
-            {isCollapsed ? "TR" : ""}
-          </div>
+          <div className="h-8 w-8" />
           <button
             type="button"
             onClick={toggleSidebar}
@@ -122,11 +143,35 @@ export function Sidebar({ activeSection, onSelect, role }: SidebarProps) {
             </svg>
           </button>
         </div>
-        {!isCollapsed && (
-          <div className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            Test Raporları Yönetim Paneli
-          </div>
-        )}
+        <div className="flex flex-col items-center gap-2 text-center">
+          {defaultBrandLogoUrl ? (
+            <img
+              src={defaultBrandLogoUrl}
+              alt="Varsayılan marka logosu"
+              className={`rounded-2xl border border-zinc-200 bg-white object-contain p-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 ${isCollapsed
+                  ? "h-10 w-10"
+                  : "w-full max-w-[300px] h-auto"
+                }`}
+            />
+          ) : (
+            <div
+              className={`flex items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 text-xs font-semibold text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 ${isCollapsed
+                  ? "h-10 w-10"
+                  : "w-full max-w-[300px] h-24"
+                }`}
+            >
+              TR
+            </div>
+          )}
+          {!isCollapsed && (
+            <div className="space-y-0.5 text-base font-semibold text-zinc-900 dark:text-zinc-100">
+              <div>Test Raporları</div>
+              <div className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+                Yönetim Paneli
+              </div>
+            </div>
+          )}
+        </div>
       </div>
       <nav className="space-y-1">
         {items

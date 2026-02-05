@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/services/supabase/server";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
+import { insertAuditLog } from "@/services/logs/auditLogService";
 
 type BrandPayload = {
   name: string;
@@ -47,7 +48,7 @@ async function ensureAdmin(request: Request) {
     return { ok: false, response: NextResponse.json({}, { status: 403 }) };
   }
 
-  return { ok: true } as const;
+  return { ok: true, userId: user.id } as const;
 }
 
 export async function GET(request: Request) {
@@ -107,6 +108,22 @@ export async function POST(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await insertAuditLog(admin, {
+    action: "CREATE",
+    tableName: "brands",
+    recordId: data?.id ?? null,
+    actorId: guard.userId,
+    newData: {
+      id: data?.id ?? null,
+      name: body.name,
+      code: body.code,
+      status: body.status,
+      logoPath: body.logoPath ?? null,
+      isDefault: body.isDefault ?? false,
+      brandSerialRules: body.brandSerialRules ?? null,
+    },
+  });
 
   return NextResponse.json({ id: data?.id });
 }

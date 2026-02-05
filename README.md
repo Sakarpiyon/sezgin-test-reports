@@ -1,4 +1,4 @@
-# Sezgin Test Reports
+# Test Report Query
 
 Kurumsal test raporu yönetimi için Next.js tabanlı bir uygulama. Ziyaretçi seri no sorgu akışı ve admin paneli içerir. i18n route-based yaklaşımı kullanır.
 
@@ -10,6 +10,7 @@ Kurumsal test raporu yönetimi için Next.js tabanlı bir uygulama. Ziyaretçi s
 - Supabase auth + role/aktif kontrolü
 - Light/Dark tema seçimi (sidebar)
 - Admin paneli: daraltılabilir sidebar, ikon aksiyonları + tooltip, özel silme onay modali
+- Sidebar başlığı: varsayılan marka logosu ve ortalanmış panel adı (logo max 300px, responsive)
 - Marka yönetimi: arama (ad/kod) ve A-Z / Z-A sıralama
 - Tema: Light / Soft / Dark (Soft daha yumuşak arka plan)
 - Marka logoları: yükleme, önizleme, modal tam boy görüntü

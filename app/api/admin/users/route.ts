@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/services/supabase/server";
 import { createSupabaseAdminClient } from "@/services/supabase/admin";
+import { insertAuditLog } from "@/services/logs/auditLogService";
 
 type AdminUserPayload = {
   name: string;
@@ -53,7 +54,7 @@ async function ensureAdmin(request: Request) {
     return { ok: false, response: NextResponse.json({}, { status: 403 }) };
   }
 
-  return { ok: true } as const;
+  return { ok: true, userId: user.id } as const;
 }
 
 export async function GET(request: Request) {
@@ -161,6 +162,23 @@ export async function POST(request: Request) {
       : profileError.message;
     return NextResponse.json({ error: message }, { status: 500 });
   }
+
+  await insertAuditLog(admin, {
+    action: "CREATE",
+    tableName: "user_profiles",
+    recordId: created.data.user.id,
+    actorId: guard.userId,
+    newData: {
+      id: created.data.user.id,
+      name: body.name,
+      email: body.email,
+      role: body.role,
+      active: body.active,
+      companyName: body.companyName ?? null,
+      phone: body.phone ?? null,
+      brandIds: body.brandIds ?? [],
+    },
+  });
 
   return NextResponse.json({ id: created.data.user.id });
 }

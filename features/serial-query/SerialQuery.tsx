@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n/client";
 import type { SerialReport } from "@/services/serialQueryService";
 import { SerialQueryForm } from "./SerialQueryForm";
 import { SerialResult } from "./SerialResult";
 import { getBrandLogoUrl } from "@/services/brands/brandsService";
+import { locales } from "@/i18n";
 
 type BrandOption = {
   id: string;
@@ -23,14 +24,22 @@ type SerialQueryProps = {
 
 export function SerialQuery({ brandCode }: SerialQueryProps) {
   const params = useParams();
+  const router = useRouter();
   const routeBrandCode =
     typeof params?.brandCode === "string"
       ? params.brandCode
       : Array.isArray(params?.brandCode)
         ? params?.brandCode[0]
         : null;
+  const routeLocale =
+    typeof params?.locale === "string"
+      ? params.locale
+      : Array.isArray(params?.locale)
+        ? params?.locale[0]
+        : null;
   const resolvedBrandCode = brandCode ?? routeBrandCode ?? null;
   const { t, locale } = useI18n();
+  const activeLocale = routeLocale ?? locale;
   const [result, setResult] = useState<SerialReport | null | undefined>(
     undefined
   );
@@ -47,6 +56,17 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
   const [brands, setBrands] = useState<BrandOption[]>([]);
   const [selectedBrandId, setSelectedBrandId] = useState<string>("");
   const [defaultBrandId, setDefaultBrandId] = useState<string | null>(null);
+
+  const languageOptions = useMemo(
+    () =>
+      locales.map((value) => {
+        if (value === "tr") return { value, label: "Türkçe (TR)", flag: "🇹🇷" };
+        if (value === "en") return { value, label: "English (EN)", flag: "🇬🇧" };
+        if (value === "de") return { value, label: "Deutsch (DE)", flag: "🇩🇪" };
+        return { value, label: value.toUpperCase(), flag: "" };
+      }),
+    []
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -191,29 +211,29 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
   .footer { margin-top: 24px; font-size: 10px; color: #666; text-align: right; }
 </style>
 <div class="page">
-  <div class="title">Test Raporu</div>
-  <div class="subtitle">Seri doğrulama çıktısı</div>
+  <div class="title">${t("serial.pdf.title")}</div>
+  <div class="subtitle">${t("serial.pdf.subtitle")}</div>
   <div class="card">
     <div class="grid">
       <div>
-        <div class="label">Seri Numarası</div>
+        <div class="label">${t("serial.pdf.serial")}</div>
         <div class="value">${data.serial}</div>
       </div>
       <div>
-        <div class="label">Üretim Tarihi</div>
+        <div class="label">${t("serial.pdf.production_date")}</div>
         <div class="value">${data.productionDate || "-"}</div>
       </div>
       <div>
-        <div class="label">Ürün</div>
+        <div class="label">${t("serial.pdf.product")}</div>
         <div class="value">${data.productCode} - ${data.productName}</div>
       </div>
       <div>
-        <div class="label">Geçerlilik</div>
+        <div class="label">${t("serial.pdf.valid_until")}</div>
         <div class="value">${data.validUntil || "-"}</div>
       </div>
     </div>
   </div>
-  <div class="footer">Bu çıktı bilgilendirme amaçlıdır.</div>
+  <div class="footer">${t("serial.pdf.footer")}</div>
 </div>
     `.trim();
   };
@@ -247,7 +267,7 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
       window.open(url, "_blank", "noopener,noreferrer");
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch (err) {
-      setPdfError(err instanceof Error ? err.message : "PDF görüntülenemedi");
+      setPdfError(err instanceof Error ? err.message : t("serial.pdf.error.view"));
     } finally {
       setPdfAction(null);
     }
@@ -273,7 +293,9 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
         })
         .save();
     } catch (err) {
-      setPdfError(err instanceof Error ? err.message : "PDF indirilemedi");
+      setPdfError(
+        err instanceof Error ? err.message : t("serial.pdf.error.download")
+      );
     } finally {
       setPdfAction(null);
     }
@@ -290,24 +312,33 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
-          title: "Test Raporu",
-          text: `Seri ${result.serial} için test raporu`,
+          title: t("serial.pdf.share_title"),
+          text: t("serial.pdf.share_text").replace("{serial}", result.serial),
           files: [file],
         });
         return;
       }
 
       await handleDownloadPdf();
-      const subject = encodeURIComponent("Test Raporu");
+      const subject = encodeURIComponent(t("serial.pdf.email_subject"));
       const body = encodeURIComponent(
-        `Seri ${result.serial} için test raporu ektedir. (PDF indirildi.)`
+        t("serial.pdf.email_body").replace("{serial}", result.serial)
       );
       window.location.href = `mailto:?subject=${subject}&body=${body}`;
     } catch (err) {
-      setPdfError(err instanceof Error ? err.message : "E-posta gönderilemedi");
+      setPdfError(
+        err instanceof Error ? err.message : t("serial.pdf.error.email")
+      );
     } finally {
       setPdfAction(null);
     }
+  };
+
+  const handleLocaleChange = (nextLocale: string) => {
+    if (!nextLocale || nextLocale === activeLocale) return;
+    const path = `/${nextLocale}/serial-query${resolvedBrandCode ? `/${resolvedBrandCode}` : ""
+      }`;
+    router.push(path);
   };
 
   return (
@@ -315,6 +346,24 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
       <div className="mx-auto w-full max-w-2xl">
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
           <div className="space-y-4">
+            <div className="flex items-center justify-end">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                  {t("serial.language.label")}
+                </span>
+                <select
+                  value={activeLocale}
+                  onChange={(event) => handleLocaleChange(event.target.value)}
+                  className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-700 shadow-sm outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:focus:border-zinc-600 dark:focus:ring-zinc-800"
+                >
+                  {languageOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.flag} {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-[1.2fr_1.8fr]">
               <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
                 {headerBrandLogo ? (
@@ -338,11 +387,11 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
                 </div>
               </div>
               <div className="flex items-center rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
-                Seri Numarası ile Test Raporu Sorgulama
+                {t("serial.header.title")}
               </div>
             </div>
             <p className="text-sm text-zinc-600 dark:text-zinc-300">
-              Seri numaranızı girerek test raporu ve üretim bilgilerini görüntüleyin.
+              {t("serial.header.description")}
             </p>
           </div>
 
@@ -390,7 +439,9 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
                   disabled={!!pdfAction}
                   className="inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-900"
                 >
-                  {pdfAction === "view" ? "Hazırlanıyor..." : "PDF Görüntüle"}
+                  {pdfAction === "view"
+                    ? t("serial.pdf.preparing")
+                    : t("serial.pdf.view")}
                 </button>
                 <button
                   type="button"
@@ -398,7 +449,9 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
                   disabled={!!pdfAction}
                   className="inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-900"
                 >
-                  {pdfAction === "download" ? "İndiriliyor..." : "PDF İndir"}
+                  {pdfAction === "download"
+                    ? t("serial.pdf.downloading")
+                    : t("serial.pdf.download")}
                 </button>
                 <button
                   type="button"
@@ -406,11 +459,13 @@ export function SerialQuery({ brandCode }: SerialQueryProps) {
                   disabled={!!pdfAction}
                   className="inline-flex items-center justify-center rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100"
                 >
-                  {pdfAction === "email" ? "Gönderiliyor..." : "E-posta ile Al"}
+                  {pdfAction === "email"
+                    ? t("serial.pdf.sending")
+                    : t("serial.pdf.email")}
                 </button>
               </div>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                “E-posta ile Al” butonu destekleyen cihazlarda paylaşım ekranını açar.
+                {t("serial.pdf.note")}
               </p>
               {pdfError && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-200">
